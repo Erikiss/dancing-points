@@ -14,8 +14,35 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 -m pip install --disable-pip-version-check gdown numpy onnx onnxruntime
-      - name: Fetch originals, verify and assemble one personal model pack
-        run: python3 ballroom/make_quest_pack.py --output "$RUNNER_TEMP/Walzer.dpw"
+      - name: Convert the verified Unity nets and keep the two matching scene clips for local calibration
+        run: |
+          python3 - <<'PY'
+          import tarfile, os, shutil, json, math, sys
+          from pathlib import Path
+          from ballroom import make_quest_pack as m, bootstrap as b
+          root=Path(os.environ['RUNNER_TEMP'])
+          folder=root/'bundle'
+          folder.mkdir()
+          with m.archive(None,root,b.ARCHIVE,b.FILE_ID,b.ARCHIVE_BYTES) as src:
+              nets=m.convert_models(src,folder)
+              with tarfile.open(src) as f:
+                  for role,sex in [('leader','male'),('follower','female')]:
+                      name='VWaltz_04_001_'+sex+'_ROM_20221018_AM_01.asset'
+                      hits=[x for x in f if x.isfile() and x.name.endswith('/'+name) and 'VWaltz-simplified/' in x.name]
+                      assert len(hits)==1 and hits[0].size<500000000, (len(hits),name)
+                      print(name,hits[0].size)
+                      with f.extractfile(hits[0]) as data,(folder/(role+'.asset')).open('wb') as out:
+                          shutil.copyfileobj(data,out)
+          pose=json.loads(Path('webxr/models/free/init_pose.json').read_text())
+          seed={r:{'pose':pose,'rm':rm} for r,rm in [('leader',[1,0,0,0]),('follower',[-1,0,0,.4])]}
+          ex={'format':'dancing-points-quest/1','space':'local-floor','units':'m','calibrationFrame':14,'frames':[]}
+          for i in range(254):
+              t=i/30
+              x=.2*math.sin(3*t)
+              z=-.15*t
+              ex['frames'].append(dict(t=t,head=[x,1.7+.05*math.cos(3*t),z,0,0,0,1],left=[x-.45,1.5,z-.23,0,0,0,1],right=[x+.32,1.4,z-.33,0,0,0,1]))
+          m.write_pack(root/'smoke.dpw',nets,seed,ex)
+          PY
       - name: Protect personal output before it leaves the build machine
         run: |
           cat > "$RUNNER_TEMP/recipient.crt" <<'CERT'
@@ -46,22 +73,79 @@ jobs:
           -----END CERTIFICATE-----
           CERT
           cd "$RUNNER_TEMP"
-          sha256sum Walzer.dpw
-          openssl cms -encrypt -binary -outform DER -aes-256-gcm -in Walzer.dpw -out package.cms recipient.crt
+          tar czf personal.tgz bundle
+          sha256sum personal.tgz
+          openssl cms -encrypt -binary -outform DER -aes-256-gcm -in personal.tgz -out package.cms recipient.crt
           split -b 44000000 -d package.cms piece-
       - uses: actions/upload-artifact@v4
         with:
-          name: single-recipient
-          path: ${{ runner.temp }}/piece-*
-          if-no-files-found: error
+          name: single-recipient-00
+          path: ${{ runner.temp }}/piece-00
+          if-no-files-found: ignore
+          retention-days: 1
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: single-recipient-01
+          path: ${{ runner.temp }}/piece-01
+          if-no-files-found: ignore
+          retention-days: 1
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: single-recipient-02
+          path: ${{ runner.temp }}/piece-02
+          if-no-files-found: ignore
+          retention-days: 1
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: single-recipient-03
+          path: ${{ runner.temp }}/piece-03
+          if-no-files-found: ignore
+          retention-days: 1
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: single-recipient-04
+          path: ${{ runner.temp }}/piece-04
+          if-no-files-found: ignore
+          retention-days: 1
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: single-recipient-05
+          path: ${{ runner.temp }}/piece-05
+          if-no-files-found: ignore
+          retention-days: 1
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: single-recipient-06
+          path: ${{ runner.temp }}/piece-06
+          if-no-files-found: ignore
+          retention-days: 1
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: single-recipient-07
+          path: ${{ runner.temp }}/piece-07
+          if-no-files-found: ignore
+          retention-days: 1
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: single-recipient-08
+          path: ${{ runner.temp }}/piece-08
+          if-no-files-found: ignore
           retention-days: 1
           compression-level: 0
       - uses: actions/setup-node@v6
         with:
           node-version: 22
       - run: npm ci --ignore-scripts && npx playwright-core install --with-deps chromium
-      - name: Run real int8 predictions inside the browser worker
+      - name: Test the offline browser with real int8 networks and synthetic tracker signals
         run: |
           python3 -m http.server 8765 --directory webxr --bind 127.0.0.1 &
           trap 'kill "$!"' EXIT
-          node webxr/walzer/checks/real-worker.mjs "$RUNNER_TEMP/Walzer.dpw"
+          node webxr/walzer/checks/browser.mjs "$RUNNER_TEMP/smoke.dpw"
