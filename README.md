@@ -1,3 +1,13 @@
+# Dancing Points · Paartanz mit der Quest 2
+
+**[Zum Wiener Walzer und zur Schritt-für-Schritt-Anleitung](ballroom/README.md)**
+
+Öffne zuerst die Originalszene in Unity am PC. Mit der Quest 2 kannst du anschließend Kopf und beide Controller aufzeichnen, die beiden berechneten Körper von außen betrachten und die Wiedergabe verlangsamen. Die Live-Partneransicht über USB ist experimentell. Für die Tanzanalyse gibt es keine Spielwertung.
+
+Dieser Einstieg nutzt die veröffentlichten `VWaltz`-Netze. Der DD100-Walzer aus dem Paper ist ein separates Beispiel. Die bisherige WebXR-Spielversion ist im Folgenden dokumentiert.
+
+---
+
 # Dancing Points VR – Tanzspiel für Meta Quest 2
 
 Ein Just‑Dance‑artiges VR‑Tanzspiel für die **Meta Quest 2**, gebaut auf der *Dancing Points*‑Technologie

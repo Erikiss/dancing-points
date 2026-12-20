@@ -1,0 +1,51 @@
+name: Ballroom - real Unity assets and paired inference
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/ballroom-quest-waltz]
+    paths: [.github/workflows/ballroom-integration.yml]
+permissions:
+  contents: read
+jobs:
+  install-and-probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            ballroom
+            tools
+      - run: python3 -m pip install --disable-pip-version-check gdown onnxruntime numpy
+      - name: Install original Unity project with verified demo assets
+        run: |
+          df -h "$HOME"
+          python3 ballroom/bootstrap.py --download 2> "$RUNNER_TEMP/setup.log" || { tail -c 1400 "$RUNNER_TEMP/setup.log"; exit 1; }
+          python3 ballroom/bootstrap.py --check
+          rm "$HOME/Downloads/DancingPoints-Demos-Assets.tar"
+      - name: Inspect ONNX signatures used by the C# adapter
+        run: |
+          python3 - <<'PY'
+          import onnxruntime as ort
+          from pathlib import Path
+          from ballroom.bootstrap import DEMOS
+          from ballroom.audit_archives import smoke_model
+          base = Path.home() / "DancingPoints-Unity" / DEMOS / "Assets/ONNXs"
+          for role in ["leader", "follower"]:
+              for kind in ["mapping", "tracking"]:
+                  net = ort.InferenceSession(str(base / f"vwaltz-{role}-{kind}.onnx"), providers=["CPUExecutionProvider"])
+                  meta = net.get_modelmeta().custom_metadata_map
+                  keys = ["fps", "input_joints", "n_frame_leader_input", "n_frame_follower_input", "n_frame_follower_output", "follower_output_offset", "use_relative_root_motion", "apply_3pt_input"]
+                  print(kind, role, {key:meta.get(key) for key in keys})
+                  smoke_model(net, f"{kind}_{role}")
+          PY
+      - name: Probe both roles with an original paired recording on CPU
+        run: python3 ballroom/tests/real_pair.py --prediction "$RUNNER_TEMP/prediction.json"
+      - name: Retain the short model prediction for visual inspection
+        uses: actions/upload-artifact@v4
+        with:
+          name: vwaltz-model-output
+          retention-days: 1
+          path: ${{ runner.temp }}/prediction.json
+          if-no-files-found: error
