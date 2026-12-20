@@ -66,8 +66,8 @@ def quantize(src, dest, name):
     audit_archives.smoke_model(sess, name)
 
 
-def convert_models(path, temp, digest=bootstrap.ARCHIVE_SHA256):
-    bootstrap.verify_archive(path, digest)
+def convert_models(path, temp):
+    bootstrap.verify_archive(path, bootstrap.ARCHIVE_SHA256)
     converted = {}
     with tarfile.open(path, "r:*") as tar:
         _, targets = audit_archives.inventory(tar)

@@ -14,7 +14,7 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 -m pip install --disable-pip-version-check gdown numpy onnx onnxruntime
-      - name: Convert four official VWaltz ONNX checkpoints
+      - name: Prepare verified private Unity models, retaining successful conversions independently of clip availability
         run: |
           python3 - <<'PY'
           import tarfile, os, shutil, json, math, sys
@@ -23,10 +23,19 @@ jobs:
           root=Path(os.environ['RUNNER_TEMP'])
           folder=root/'bundle'
           folder.mkdir()
-          fid,size,expected=m.audit_archives.ARCHIVES['checkpoints']
-          with m.archive(None,root,'checkpoints.tar',fid,size) as src:
-              assert src.stat().st_size==size
-              nets=m.convert_models(src,folder,digest=expected)
+          with m.archive(None,root,b.ARCHIVE,b.FILE_ID,b.ARCHIVE_BYTES) as src:
+              nets=m.convert_models(src,folder)
+          sys.path.insert(0,str(Path('ballroom/tests').resolve()))
+          import real_pair
+          try:
+              with m.archive(None,root,'datasets.tar',real_pair.DRIVE_ID,real_pair.SIZE) as ds:
+                  seed,_,ex=m.motion(real_pair.pair(ds),real_pair.dp)
+                  (folder/'sample.json').write_text(json.dumps(dict(seed=seed,exampleTake=ex),allow_nan=False))
+                  m.write_pack(root/'smoke.dpw',nets,seed,ex)
+                  print("Paired source motion ready")
+                  sys.exit(0)
+          except Exception as error:
+              print("Optional motion archive unavailable",type(error).__name__)
           pose=json.loads(Path('webxr/models/free/init_pose.json').read_text())
           seed={r:{'pose':pose,'rm':rm} for r,rm in [('leader',[1,0,0,0]),('follower',[-1,0,0,.4])]}
           ex={'format':'dancing-points-quest/1','space':'local-floor','units':'m','calibrationFrame':14,'frames':[]}
