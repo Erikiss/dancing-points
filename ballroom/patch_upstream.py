@@ -18,7 +18,7 @@ READ = """                FeatureExtractor.GetWindowWithDeltaTime(asset, EditorL
 OVERRIDE = """                if (BallroomInput != null)
                     BallroomInput(key, input, MappingNetwork.Config.InputJointNames);
                 else
-""" + READ
+""" + "\n".join("    " + line for line in READ.splitlines())
 TICK = """        void LateUpdate()
         {
 """

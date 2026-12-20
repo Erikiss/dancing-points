@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#11131a">
+  <meta name="referrer" content="no-referrer">
+  <title>Aufnahme · Dancing Points</title>
+  <style>
+    * { box-sizing: border-box }
+    :root {
+      color-scheme: dark;
+      font: 17px/1.5 system-ui, sans-serif;
+      color: #f0f3f8;
+      background: #11131a;
+      --muted: #b7c0d0;
+      --line: #343947;
+      --ice: #b8d7ff;
+    }
+    body { margin: 0; min-height: 100vh; background: radial-gradient(ellipse at 68% 0, #202938 0%, transparent 64%) }
+    main { max-width: 880px; padding: 1.5rem clamp(1.15rem, 5vw, 3rem) 4rem; margin: auto }
+    header, .take { display: flex; justify-content: space-between; align-items: center; gap: .75rem; flex-wrap: wrap }
+    header { padding-bottom: 1rem; border-bottom: 1px solid var(--line); font-size: .95rem }
+    header strong { font-weight: 630; letter-spacing: -.03em }
+    header span, p, .info { color: var(--muted) }
+    h1 { font-size: clamp(2rem, 5.2vw, 3.1rem); line-height: 1.08; letter-spacing: -.055em; font-weight: 530; margin: 2rem 0 .75rem }
+    h2 { font-size: 1.15rem; font-weight: 560; letter-spacing: -.025em; margin: 1.75rem 0 .75rem }
+    p { margin: .55rem 0 }
+    ol { padding-inline-start: 1.3rem; margin: 1.1rem auto }
+    li { padding-left: .35rem; margin: .25rem auto }
+    li::marker { color: var(--ice); font-variant-numeric: tabular-nums }
+    button {
+      font: inherit; font-size: .94rem; font-weight: 570; color: var(--ice); background: transparent;
+      min-height: 46px; border: 1px solid #53627a; border-radius: .65rem; padding: .5rem .85rem;
+      cursor: pointer; touch-action: manipulation;
+    }
+    button:enabled:hover { background-color: #273549; border-color: var(--ice) }
+    button:focus-visible { outline: 3px solid #e8f4ff; outline-offset: 4px }
+    button:disabled { opacity: .63; cursor: default }
+    #live-option { margin: 0 0 1rem; color: var(--ice) }
+    #live { width: 1.15rem; height: 1.15rem; vertical-align: middle; accent-color: var(--ice); margin: 0 .4rem 0 0 }
+    label { cursor: pointer }
+    #start { background: var(--ice); color: #111c2c; padding: .75rem 2rem; border: 0; font-size: 1.06rem }
+    #start:enabled:hover { background-color: #dceaff }
+    #status { font-size: .94rem; margin: .6rem 0 0 }
+    #status[data-warn], .warning { color: #ffd29e }
+    .info { font-size: .88rem; font-variant-numeric: tabular-nums }
+    .take { padding: .85rem 0; border-top: 1px solid var(--line) }
+    .actions { display: flex; gap: .5rem; flex-wrap: wrap }
+    .remove { border-color: transparent; color: var(--muted) }
+    .remove:enabled:hover { background: #40212c; border-color: #b96c79; color: #ffd7da }
+    #empty { padding: .8rem 0; border-top: 1px solid var(--line); margin: 0 }
+    @media (max-width: 480px) { :root { font-size: 16px } #start { width: 100% } }
+  </style>
+</head>
+<body>
+  <main>
+    <header><strong>Dancing Points</strong><span>Quest 2 · WebXR</span></header>
+    <h1>Bewegung aufnehmen</h1>
+    <p>Die Brille zeichnet Kopf und beide Controller auf. In Unity am PC kannst du die Bewegung als Tanzpaar abspielen.</p>
+    <ol>
+      <li>Öffne VR mit beiden Controllern auf einer freien Fläche innerhalb deiner Spielgrenze.</li>
+      <li>Steh aufrecht, schau geradeaus und drücke einen Trigger. Nach drei Sekunden beginnt die Aufnahme.</li>
+      <li>Drücke erneut einen Trigger zum Beenden. Exportiere die Aufnahme anschließend als JSON.</li>
+    </ol>
+    <div id="live-option" hidden>
+      <label><input id="live" type="checkbox" autocomplete="off">Live mit Unity über USB</label>
+      <div class="info">Sendet deine Bewegungsdaten an den verbundenen PC. Mit Kabel nur kleine Bewegungen im Stand testen. Keine Drehungen oder Raumwege.</div>
+    </div>
+    <button id="start" type="button" disabled>VR öffnen</button>
+    <p role="status" id="status">WebXR wird geprüft …</p>
+    <section aria-labelledby="takes">
+      <h2 id="takes">Aufnahmen auf diesem Gerät</h2>
+      <div id="list"></div>
+      <p class="info" id="empty">Noch keine Aufnahme vorhanden.</p>
+      <p class="info">Die Dateien liegen lokal in diesem Browser. Sichere sie vor dem Löschen der Websitedaten. Maximal 3 Minuten pro Aufnahme.</p>
+    </section>
+    <noscript>Bitte aktiviere JavaScript.</noscript>
+  </main>
+  <script type="module" src="./capture.js"></script>
+</body>
+</html>

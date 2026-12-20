@@ -61,6 +61,19 @@ class AuditTests(unittest.TestCase):
         self.assertEqual(len(result["vwaltz_targets"]), 4)
         self.assertEqual(result["vwaltz_missing"], [])
 
+    def test_smoke_failure_keeps_inventory(self):
+        self.make_archive([("dancing/vwaltz/tracking_leader/model.onnx", b"fixture"),
+                           ("dd100/args.txt", b"DD100")])
+        data = self.path.read_bytes()
+        pin = ("id", len(data), hashlib.sha256(data).hexdigest())
+        with mock.patch.dict(audit.ARCHIVES, {"checkpoints": pin}), \
+                mock.patch.object(audit, "run_model", side_effect=ValueError("test error")):
+            result = audit.audit(self.path, smoke=True)
+        self.assertFalse(result["smoke_passed"])
+        self.assertEqual(len(result["vwaltz_missing"]), 3)
+        self.assertEqual(result["dd100_model_or_config_hint_count"], 1)
+        self.assertEqual(result["smoke"]["tracking_leader"]["error"], "test error")
+
     def test_unknown_tar_cannot_execute(self):
         self.make_archive([("model.onnx", b"bad")])
         with self.assertRaisesRegex(ValueError, "verified original"):

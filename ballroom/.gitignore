@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+*.tar
+*.tar.gz
+*.onnx
+*.pt
+*.venv/
+DancingPoints-*.json
+tests/geometry/bin/
+tests/geometry/obj/

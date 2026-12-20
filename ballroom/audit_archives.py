@@ -178,10 +178,18 @@ def audit(path, expected=None, smoke=False):
             report, targets = inventory(tar)
             report.update(original=source, sha256=digest, size_bytes=size)
             if smoke:
-                if report["vwaltz_missing"]:
-                    raise ValueError(f"VWaltz targets missing: {report['vwaltz_missing']}")
                 report["smoke_scope"] = "One CPU call per model with zeros. No dance quality or VR test."
-                report["smoke"] = {role: run_model(tar, targets[role], role) for role in sorted(targets)}
+                report["smoke"] = {}
+                for role in sorted(targets):
+                    try:
+                        result = run_model(tar, targets[role], role)
+                    except Exception as exc:
+                        # Keep the DD100 inventory available even if a model needs a different runtime.
+                        result = {"finite_zero_input_test": False, "error": str(exc)[:512]}
+                    report["smoke"][role] = result
+                report["smoke_passed"] = not report["vwaltz_missing"] and all(
+                    result["finite_zero_input_test"] for result in report["smoke"].values()
+                )
     return report
 
 
@@ -210,6 +218,8 @@ def main():
     result = (download_and_audit(args.download, args.smoke) if args.download else
               audit(args.archive, smoke=args.smoke))
     print(json.dumps(result, indent=2, sort_keys=True))
+    if args.smoke and not result["smoke_passed"]:
+        sys.exit("VWaltz smoke test incomplete. See the JSON inventory and per-model status.")
 
 
 if __name__ == "__main__":
