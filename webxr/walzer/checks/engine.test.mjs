@@ -208,3 +208,10 @@ test('invalid inference output releases both tensors and session without a place
     mock.checkReleased();
   }
 });
+
+test('a take can be validated before the private weights are installed', () => {
+  const raw=take(72);
+  assert.equal(resample(raw).length,31);
+  raw.frames[7].left[0]=NaN;
+  assert.throws(()=>resample(raw), /Controller/);
+});

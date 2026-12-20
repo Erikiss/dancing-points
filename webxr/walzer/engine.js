@@ -70,7 +70,9 @@ export function resample(take, leader) {
     previous = f.t;
   }
   requireValid(previous >= .5, 'Mindestens eine halbe Sekunde aufzeichnen.');
-  const height = checkSeed(leader)[HEAD*3 + 1], rm = leader.rm;
+  // Without a model, validate a take in a neutral frame for local storage only.
+  const height = leader === undefined ? 1.65 : checkSeed(leader)[HEAD*3 + 1];
+  const rm = leader === undefined ? [1,0,0,0] : leader.rm;
   // The packaged example arrives at 30 Hz and includes 14 samples of context
   // before the acquired start pose. Normal Quest recordings calibrate at t=0.
   const index = take.calibrationFrame === undefined ? 0 : take.calibrationFrame;

@@ -21,7 +21,11 @@ function ui() {
   $('redo').hidden=!pack || !take;
   $('save').hidden=!clip;
   $('example').hidden=!pack?.exampleTake;
-  $('new').hidden=!pack;
+  $('new').hidden=!supported;
+  $('captureOnly').hidden=!supported;
+  $('captureOnly').disabled=busy;
+  $('addPack').hidden=!!pack;
+  $('needsPack').hidden=!!pack || !take || busy;
   $('new').disabled=!supported;
   $('enter').hidden=!supported || !clip;
   $('helpVR').textContent=supported ?
@@ -127,7 +131,8 @@ async function importPack(file) {
     await remember('pack',next);
     pack=next;
     navigator.storage?.persist?.().catch(()=>{});
-    if (pack.exampleTake) await example();
+    if (take) await compute(take,'own');
+    else if (pack.exampleTake) await example();
     else finish('Modelle geladen. Du kannst jetzt eine Aufnahme öffnen oder in VR starten.');
   } catch(e){finish(e.message,true);}
 }
@@ -137,27 +142,31 @@ async function openMotion(file) {
     if(file.size>36*1024**2)throw new Error('Diese Aufnahme ist größer als 36 MB.');
     const data=JSON.parse(await file.text());
     if(data.format==='dancing-points-quest/1'){
-      if(!pack) throw new Error('Für die drei Sensorspuren bitte zuerst das Walzerpaket öffnen.');
-      resample(data,pack.seed.leader);
+      resample(data,pack?.seed.leader);
       take=data;
       latest='';
       await remember('take',take);
-      await compute(take,'own');
+      await processTake();
     } else await playClip(data,'file');
   } catch(e){finish(e instanceof SyntaxError?'Bitte wähle eine JSON-Aufnahme oder eine gespeicherte 3D-Wiedergabe.':e.message,true);}
 }
+async function processTake() {
+  if(pack) return compute(take,'own');
+  const duration=take.frames.at(-1).t.toFixed(1).replace('.',',');
+  finish([latest,duration+' Sekunden erfasst. Du kannst die Sensorspuren jetzt sichern.'].filter(Boolean).join(' '));
+}
 async function capture() {
-  if(!pack || busy || xrActive) return;
+  if(busy || xrActive || !supported) return;
   start('VR wird geöffnet');
   try {
     const session=await record();
     const raw=session.export();
     if(!raw) throw new Error('Aufnahme zu kurz. Beide Controller sichtbar halten und nach dem Countdown mindestens eine Sekunde aufzeichnen.');
-    resample(raw,pack.seed.leader);
+    resample(raw,pack?.seed.leader);
     take=raw;
     latest=['manual','limit'].includes(raw.endReason)?'':(reasons[raw.endReason]||'Aufnahme unterbrochen.');
     await remember('take',take);
-    await compute(take,'own');
+    await processTake();
   } catch(e){finish('Aufnahme beendet. '+e.message,true);}
 }
 function download(data,name){
@@ -180,7 +189,7 @@ function choose(input,callback,buttons) {
     if(file && !busy) callback(file);
   };
 }
-choose('packFile',importPack,['pick','replace']);
+choose('packFile',importPack,['pick','replace','addPack']);
 choose('motionFile',openMotion,['openClip','read']);
 $('manage').onclick=()=>popup('files');
 $('guide').onclick=()=>popup('instructions');
@@ -197,7 +206,7 @@ $('erase').onclick=async()=>{
     finish('Lokale Walzerdaten gelöscht.');
   }catch(e){finish('Löschen fehlgeschlagen. '+e.message,true);}
 };
-$('new').onclick=capture;
+$('new').onclick=$('captureOnly').onclick=capture;
 $('example').onclick=example;
 $('stop').onclick=()=>work?.cancel?.();
 $('redo').onclick=()=>compute(take,'own');

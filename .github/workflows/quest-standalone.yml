@@ -35,8 +35,14 @@ jobs:
           path: check-images/*.png
           retention-days: 1
           if-no-files-found: ignore
-      - name: Private on-device test with the real weight bundle
-        if: inputs.real || (github.ref == 'refs/heads/codex/quest-walzer-standalone' && contains(github.event.head_commit.message, '[real-waltz]'))
+      - name: Check offline WASM execution with existing same-shape free models (runtime only)
+        run: |
+          python3 webxr/walzer/checks/runtime_fixture.py "$RUNNER_TEMP/runtime-test.dpw"
+          python3 -m http.server 8765 --directory webxr --bind 127.0.0.1 &
+          trap 'kill "$!"' EXIT
+          node webxr/walzer/checks/browser.mjs "$RUNNER_TEMP/runtime-test.dpw"
+      - name: Optional offline browser test with original VWaltz networks
+        if: inputs.real
         run: |
           python3 -m pip install --disable-pip-version-check gdown numpy onnx onnxruntime
           python3 ballroom/make_quest_pack.py --output "$RUNNER_TEMP/Walzer.dpw"

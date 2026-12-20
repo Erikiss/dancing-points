@@ -21,10 +21,10 @@
       <div class="intro">
         <p class="overline">Paartanz auf der Quest 2</p>
         <h1>Wiener Walzer</h1>
-        <p class="description">Zeichne deine Führung mit der Brille und beiden Controllern auf. Schau dir anschließend das berechnete Tanzpaar aus jedem Winkel an.</p>
-        <button id="pick" class="primary" disabled>Walzerpaket öffnen</button>
-        <p class="hint" id="tip">Wähle einmal die Datei Wiener_Walzer.dpw aus deinen Downloads. Die Modelle bleiben auf diesem Gerät.</p>
-        <button class="link" id="openClip">Gespeicherte 3D-Wiedergabe öffnen</button>
+        <p class="description">Sieh dir das Tanzpaar aus jedem Winkel an oder zeichne deine eigene Führung mit der Brille und beiden Controllern auf.</p>
+        <div class="row" id="first"><button class="primary" id="openClip">3D-Wiedergabe öffnen</button><button id="captureOnly" hidden>Aufnehmen</button></div>
+        <p class="hint" id="tip">Für eine Wiedergabe wähle eine 3D-Datei im JSON-Format. Um aus deiner eigenen Aufnahme ein Paar zu berechnen, lade einmalig dein privates Walzerpaket.</p>
+        <button id="pick" class="link" disabled>Walzerpaket öffnen</button>
       </div>
       <img class="cover" src="cover.svg" alt="" width="540" height="540">
     </section>
@@ -32,6 +32,7 @@
       <div class="top">
         <div><p class="overline" id="source">Wiener Walzer</p><h2 id="title">Wiedergabe</h2></div>
         <div class="row">
+          <button id="addPack">Walzerpaket öffnen</button>
           <button id="example">Beispiel</button>
           <button id="new" class="primary">Aufnehmen</button>
         </div>
@@ -61,6 +62,7 @@
       <p class="hint" id="progressText">Bitte lass dieses Fenster geöffnet.</p>
       <button id="stop" hidden>Abbrechen</button>
     </section>
+    <p class="hint" id="needsPack" hidden>Die letzte Aufnahme liegt auf diesem Gerät. Mit „Walzerpaket öffnen“ kannst du beide Rollen berechnen. Eine bereits geöffnete 3D-Wiedergabe bleibt bis dahin unverändert.</p>
     <p role="status" id="notice">Lokaler Speicher wird geprüft …</p>
     <div id="actions" class="row" hidden><button id="redo">Letzte Aufnahme berechnen</button><button id="raw">Aufnahme sichern</button><button id="save">3D-Wiedergabe sichern</button></div>
     <noscript>Bitte aktiviere JavaScript im Quest Browser.</noscript>
@@ -72,10 +74,10 @@
     <section id="instructions" hidden>
       <h2>Dein erster Walzer</h2>
       <ol>
-        <li>Öffne im Quest Browser das persönliche Walzerpaket aus deinen Downloads. Das Beispiel wird auf der Brille berechnet. Wähle anschließend „In VR ansehen“.</li>
+        <li>Wähle „3D-Wiedergabe öffnen“ und eine gespeicherte 3D-Datei aus deinen Downloads. Mit „In VR ansehen“ stehst du am Rand der Tanzfläche.</li>
         <li>Wähle „Aufnehmen“ für deine eigene Bewegung. Halte die Controller sichtbar, stehe aufrecht und schau geradeaus. Ein Trigger startet den Countdown von drei Sekunden. Drücke erneut, um zu stoppen.</li>
         <li>Teste zunächst zehn Sekunden im Stand, ohne Kabel und mit aktiver Spielgrenze. Lasse beim Tanzen genug Abstand zu Menschen und Gegenständen. Du siehst nur den virtuellen Boden.</li>
-        <li>Nach der Aufnahme berechnet die Brille beide Rollen. Die Füße werden geschätzt. Erst nach der Berechnung kannst du die Bewegung als Paar ansehen.</li>
+        <li>Mit dem privaten Walzerpaket berechnet die Brille nach der Aufnahme beide Rollen. Die Füße werden geschätzt. Du kannst auch erst aufnehmen und das Paket später öffnen. <a href="https://colab.research.google.com/github/Erikiss/dancing-points/blob/main/ballroom/Walzerpaket.ipynb" target="_blank" rel="noopener">Persönliches Paket in Colab erstellen</a>.</li>
       </ol>
       <p>Maximal 30 Sekunden pro Aufnahme. Bei Trackingverlust endet die Folge. Die letzte gültige Aufnahme wird ersetzt, sobald du eine neue speicherst. Mit „Aufnahme sichern“ kannst du die drei Sensorspuren vorher als JSON exportieren.</p>
       <p>Eine gespeicherte 3D-Wiedergabe kannst du auch auf dem Tablet ohne Modellpaket ansehen. Ziehen dreht die Kamera. Zwei Finger ändern den Abstand.</p>

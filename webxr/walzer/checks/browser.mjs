@@ -49,8 +49,19 @@ try {
       })];
     });
     assert.deepEqual(checked,['example',4,[240,true,true],[240,true,true]]);
-    console.log('4 real models in IndexedDB. 240 nonstatic poses per role while offline.');
+    console.log('4 validated model entries in IndexedDB. 240 nonstatic poses per role while offline.');
   } else {
+    // A real headset can save a take before a model is available. Exercise the
+    // equivalent import and persistence path without WebXR privileges.
+    const pose=[0,1.7,0,0,0,0,1];
+    const raw={format:'dancing-points-quest/1',space:'local-floor',units:'m',
+      frames:Array.from({length:31},(_,i)=>({t:i/30,head:pose,left:pose,right:pose}))};
+    await page.setInputFiles('#motionFile',{name:'take.json',buffer:Buffer.from(JSON.stringify(raw)),mimeType:'application/json'});
+    await page.waitForSelector('#raw:not([hidden])');
+    assert.ok(await page.locator('#needsPack').isVisible());
+    await page.reload();
+    await page.waitForSelector('#raw:not([hidden])');
+    assert.ok(await page.locator('#redo').isHidden());
     // Programmatic stick geometry to test playback controls, not presented in the application.
     const bones=34;
     const pose=(x,step)=>Array.from({length:bones},(_,i)=>[x+.12*Math.sin(i+step),.08+i*.05,.18*Math.cos(i*.5+step)]);
