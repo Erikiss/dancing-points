@@ -2,8 +2,8 @@
 """CPU check with original paired VWaltz data and installed Unity ONNXs.
 
 python ballroom/tests/real_pair.py [--dataset /path/to/datasets.tar] [--project /path/to/Unity]
-12 independent one-step probes, initialized from the current pose of each actor.
-No held-out claim, foot IK, Unity rendering, autoregressive sequence or DD100 claim.
+12 independent one-step probes plus eight seconds of autoregressive output.
+No held-out claim, Unity rendering, foot IK or DD100 claim.
 """
 import argparse
 import hashlib
@@ -111,12 +111,12 @@ def pair(path):
             leader, follower = (sequences(tar, folder) for folder in ROLES.values())
             candidates = [k for k in sorted(leader.keys() & follower.keys())
                           if leader[k][1] == follower[k][1] and leader[k][4] == follower[k][4]
-                          and leader[k][1] >= 600]
+                          and leader[k][1] >= 1200]
             require(candidates, "No synchronized non-mirrored VWaltz take found")
             key = next((k for k in candidates if "vwaltz_04_001" in k), candidates[0])
-            offset = min(int(leader[key][1] * 0.85), leader[key][1] - 600)
+            offset = min(int(leader[key][1] * 0.85), leader[key][1] - 1200)
             print("Selected", leader[key][2], follower[key][2], "take offset", offset, flush=True)
-            return {role: read_clip(tar, folder, seq[key][0] + offset, 600)
+            return {role: read_clip(tar, folder, seq[key][0] + offset, 1200)
                     for (role, folder), seq in zip(ROLES.items(), (leader, follower))}
 
 
@@ -124,6 +124,48 @@ def run(session, feeds):
     outputs = dp.OnnxModels._run(session, feeds)
     require(all(np.isfinite(x).all() for x in outputs.values()), "Non-finite ONNX output")
     return outputs
+
+
+def rollout(clips, role, mapping, tracking):
+    """No teacher forcing after a single real start pose. Only the leader's three points drive both characters."""
+    clip = clips[role]
+    start = 60
+    current = dp.avatar_from_pose(dp.clip_pose(clip, start), clip["rm"][start])
+    lengths = [np.linalg.norm(current.world[j] - current.world[parent]) if parent >= 0 else 0.
+               for j, parent in enumerate(dp.PARENTS)]
+    skeleton = {"parents": dp.PARENTS, "boneLengths": lengths}
+    window = np.maximum(0, np.arange(dp.N_LEADER_TRACKING) - 1)
+    first = current.world.copy()
+    poses, errors, persistence = [], [], []
+    for step in range(240):
+        pivot = start + step * dp.SAMPLE_STEP
+        # The target body is not consulted again until scoring.
+        idx = np.arange(pivot - 14 * dp.SAMPLE_STEP, pivot + 1, dp.SAMPLE_STEP)
+        observed = dp.clip_three_point_frames(clips["leader"], idx)
+        x, info = dp.mapping_inputs(observed)
+        mapped = dp.decode_mapping(run(mapping, x), info["rm_ref"])
+        norm = np.linalg.norm(mapped["rm"][:, :2], axis=1, keepdims=True)
+        require(np.all(norm > 1e-6), "Invalid mapping rotation")
+        mapped["rm"][:, :2] /= norm
+        feeds = dp.tracking_inputs(mapped["rm"][window], mapped["local"][window], current)
+        pred = dp.decode_tracking(run(tracking, feeds))
+        # Unity converts each root to a rotation matrix, which discards its magnitude.
+        norm = np.linalg.norm(pred["rm"][:2])
+        require(norm > 1e-6, "Invalid rotation")
+        pred["rm"] = pred["rm"].astype(np.float64)
+        pred["rm"][:2] /= norm
+        current = dp.post_process(current, pred, None, skeleton, root_correction=0, euler_ratio=.5)
+        require(np.isfinite(current.world).all(), "Nonfinite rollout")
+        poses.append(current.world.copy())
+        truth = dp.clip_world_positions(clip, np.array([pivot + dp.SAMPLE_STEP]))[0]
+        errors.append(np.mean(np.linalg.norm(current.world - truth, axis=1)))
+        persistence.append(np.mean(np.linalg.norm(first - truth, axis=1)))
+    report = {"role": role, "seconds": 8, "frames": len(poses),
+              "mean_world_joint_error_cm": round(float(np.mean(errors))*100, 3),
+              "per_second_world_error_cm": np.round(np.mean(np.reshape(errors, (8,30)),axis=1)*100, 2).tolist(),
+              "hold_initial_pose_cm": round(float(np.mean(persistence))*100, 3)}
+    print(json.dumps(report, allow_nan=False), flush=True)
+    return np.round(poses, 6).tolist()
 
 
 def probe(clips, role, paths):
@@ -157,14 +199,19 @@ def probe(clips, role, paths):
         persistence.append(np.linalg.norm(current.world - truth, axis=1).mean())
     require(np.isfinite(errors).all() and np.max(np.ptp(predictions, axis=0)) > 1e-6,
             f"{role}: invalid output or no predicted movement")
-    return {"role": role, "probes": len(errors), "one_step_mean_joint_error_cm": round(float(np.mean(errors))*100, 4),
+    report = {"role": role, "probes": len(errors), "one_step_mean_joint_error_cm": round(float(np.mean(errors))*100, 4),
             "hold_current_pose_cm": round(float(np.mean(persistence))*100, 4),
             "reconstructed_vs_official_max_input_delta": max(parity)}
+
+
+    print(json.dumps(report, allow_nan=False), flush=True)
+    return rollout(clips, role, mapping, tracking)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dataset", type=Path)
+    parser.add_argument("--prediction", type=Path, help="Write only model output, no original frames")
     parser.add_argument("--project", type=Path, default=Path.home() / "DancingPoints-Unity")
     args = parser.parse_args()
     base = args.project.expanduser() / DEMOS
@@ -183,8 +230,13 @@ def main():
                     "Download failed. Use --dataset /path/to/datasets.tar")
             clips = pair(path)
     print("Paired VWaltz, CPU, one-step probes using true current poses. No DD100, holdout or VR claim.")
+    print("Then 240 autoregressive frames from a single initial pose per role, without Unity IK.")
+    output = {"fps": 30, "parents": dp.PARENTS, "joints": dp.JOINT_NAMES}
     for role in ROLES:
-        print(json.dumps(probe(clips, role, paths[role]), allow_nan=False), flush=True)
+        output[role] = probe(clips, role, paths[role])
+    if args.prediction:
+        with args.prediction.open("x", encoding="utf-8") as f:
+            json.dump(output, f, separators=(",", ":"), allow_nan=False)
 
 
 if __name__ == "__main__":

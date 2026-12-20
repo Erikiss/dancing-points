@@ -41,4 +41,11 @@ jobs:
                   smoke_model(net, f"{kind}_{role}")
           PY
       - name: Probe both roles with an original paired recording on CPU
-        run: python3 ballroom/tests/real_pair.py
+        run: python3 ballroom/tests/real_pair.py --prediction "$RUNNER_TEMP/prediction.json"
+      - name: Retain the short model prediction for visual inspection
+        uses: actions/upload-artifact@v4
+        with:
+          name: vwaltz-model-output
+          retention-days: 1
+          path: ${{ runner.temp }}/prediction.json
+          if-no-files-found: error
