@@ -1,4 +1,4 @@
-"""Small Windows entry point for the two .cmd launchers. No global installation."""
+"""Small Windows entry point for the .cmd launchers. No global installation."""
 import asyncio
 import os
 from pathlib import Path
@@ -88,7 +88,7 @@ def start(arg):
     return subprocess.run([str(python), str(HERE / "bootstrap.py"), *flags]).returncode
 
 
-def usb():
+def usb(pull=False):
     paths = [HERE / "tools/platform-tools/adb.exe", HERE / "platform-tools/adb.exe",
              LOCAL / "Android/Sdk/platform-tools/adb.exe"]
     for env in ("ANDROID_HOME", "ANDROID_SDK_ROOT"):
@@ -99,6 +99,13 @@ def usb():
         paths.append(unity.parent / "Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe")
     add_tool("adb", paths, "Android SDK Platform-Tools unter tools entpacken.")
     print("Quest per USB verbinden und USB-Debugging für diesen PC auf der Brille erlauben.", flush=True)
+    if pull:
+        if __package__:
+            from .pull_take import pull_latest
+        else:
+            from pull_take import pull_latest
+        print(pull_latest(Path.home() / "DancingPoints/Aufnahmen"))
+        return 0
     asyncio.run(serve.run(True))
     return 0
 
@@ -106,7 +113,9 @@ def usb():
 if __name__ == "__main__":
     try:
         arg = sys.argv[1] if len(sys.argv) > 1 else ""
-        sys.exit(usb() if arg.lower() == "--usb" else start(arg))
+        if arg.lower() in ("--usb", "--pull"):
+            sys.exit(usb(pull=arg.lower() == "--pull"))
+        sys.exit(start(arg))
     except KeyboardInterrupt:
         pass
     except (OSError, RuntimeError, ValueError, subprocess.SubprocessError, tarfile.TarError) as error:

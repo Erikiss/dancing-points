@@ -1,3 +1,4 @@
+using System.Text.Json;
 using QuestBallroom;
 
 var joints = new[] { "b_head", "b_r_wrist", "b_l_wrist" };
@@ -80,4 +81,32 @@ invalid.right=null;
 Invalid(() => invalid.Validate(-1));
 take.space="local";
 Invalid(() => take.Validate());
+// A real 15-frame WebXR fixture from the existing repository. Its *motion*
+// tests coordinate conversion and order independently of its freestyle model.
+if (args.Length != 0)
+{
+    using var file = JsonDocument.Parse(File.ReadAllBytes(args[0]));
+    var json = file.RootElement;
+    var frames = json.GetProperty("framesS").Deserialize<float[][]>();
+    var roots = json.GetProperty("roots").GetProperty("rm").Deserialize<float[][]>();
+    var yaw = json.GetProperty("roots").GetProperty("yaw")[0].GetSingle();
+    var positions = json.GetProperty("inputs").GetProperty(Positions).Deserialize<float[]>();
+    var reference = new LeaderWindow(roots[0][2],roots[0][3],yaw,frames[0][1]);
+    for(int i=0;i<frames.Length;i++)
+    {
+        var f=frames[i];
+        reference.Push(new QuestFrame {
+            t=i/30.0, head=f[..7], right=f[7..10].Concat(new float[]{0,0,0,1}).ToArray(),
+            left=f[10..13].Concat(new float[]{0,0,0,1}).ToArray()
+        }, () => {});
+    }
+    reference.Fill(Positions,p,joints);
+    reference.Fill(Root,r,joints);
+    for(int t=0;t<15;t++)
+    {
+        for(int k=0;k<4;k++) Approx(r[t*4+k], roots[t][k]);
+        for(int k=0;k<9;k++) Approx(p[t*9+k], positions[k*15+t]);
+    }
+    Console.WriteLine("All 195 reference values agree to within 1e-5.");
+}
 Console.WriteLine($"Passed {checks} input, timing, joint, rotation and inverse-transform checks.");

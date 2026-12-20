@@ -13,7 +13,9 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-          sparse-checkout: ballroom
+          sparse-checkout: |
+            ballroom
+            tests/fixtures
       - uses: actions/setup-node@v6
         with:
           node-version: 22
@@ -23,9 +25,18 @@ jobs:
       - run: python3 -m pip install --disable-pip-version-check numpy
       - run: python3 -m unittest discover -s ballroom/tests
       - run: node --test ballroom/tests/*.test.mjs
-      - run: dotnet run --project ballroom/tests/geometry -c Release
+      - run: dotnet run --project ballroom/tests/geometry -c Release -- tests/fixtures/mapping_io.json
       - name: Check real upstream checkout, patch and idempotent install without weights
         run: |
           python3 ballroom/bootstrap.py --prepare-only
           python3 ballroom/bootstrap.py --prepare-only
           git -C ~/DancingPoints-Unity diff --stat
+  windows-starter:
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: ballroom
+      - run: python -m unittest discover -s ballroom/tests -p "test_commands.py"
