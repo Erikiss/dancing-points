@@ -1,0 +1,45 @@
+name: Quest - standalone WebXR
+on:
+  workflow_dispatch:
+    inputs:
+      real:
+        description: 'Download the two original TAR files and run the offline browser with all four models'
+        type: boolean
+        default: false
+  push:
+    paths: ['webxr/walzer/**', '.github/workflows/quest-standalone.yml', 'ballroom/make_quest_pack.py']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - run: node --test webxr/walzer/checks/*.test.mjs
+      - run: npm ci --ignore-scripts && npx playwright-core install --with-deps chromium
+      - name: Test offline start and replay
+        run: |
+          python3 -m http.server 8765 --directory webxr --bind 127.0.0.1 &
+          trap 'kill "$!"' EXIT
+          node webxr/walzer/checks/browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: public-start-screen
+          path: check-images/*.png
+          retention-days: 1
+          if-no-files-found: ignore
+      - name: Private on-device test with the real weight bundle
+        if: inputs.real || (github.ref == 'refs/heads/codex/quest-walzer-standalone' && contains(github.event.head_commit.message, '[real-waltz]'))
+        run: |
+          python3 -m pip install --disable-pip-version-check gdown numpy onnx onnxruntime
+          python3 ballroom/make_quest_pack.py --output "$RUNNER_TEMP/Walzer.dpw"
+          python3 -m http.server 8765 --directory webxr --bind 127.0.0.1 &
+          trap 'kill "$!"' EXIT
+          node webxr/walzer/checks/browser.mjs "$RUNNER_TEMP/Walzer.dpw"

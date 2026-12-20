@@ -100,7 +100,7 @@ def motion(clips, dp):
     # Four samples at 120 Hz per model step. First 15 observations end at START.
     raw = dp.clip_three_point_frames(clips["leader"], np.arange(4, 1020, 4))
     xr = dp.frame_dp_to_s(raw)
-    example = {"format": "dancing-points-quest/1", "space": "local-floor", "units": "m",
+    example = {"calibrationFrame": 14, "format": "dancing-points-quest/1", "space": "local-floor", "units": "m",
                "frames": [{"t": i / 30, "head": row[:7].tolist(),
                            "right": row[7:10].tolist() + [0, 0, 0, 1],
                            "left": row[10:13].tolist() + [0, 0, 0, 1]}

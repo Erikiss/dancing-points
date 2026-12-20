@@ -71,11 +71,18 @@ export function resample(take, leader) {
   }
   requireValid(previous >= .5, 'Mindestens eine halbe Sekunde aufzeichnen.');
   const height = checkSeed(leader)[HEAD*3 + 1], rm = leader.rm;
-  const [x0, h, z0] = frames[0].head;
+  // The packaged example arrives at 30 Hz and includes 14 samples of context
+  // before the acquired start pose. Normal Quest recordings calibrate at t=0.
+  const index = take.calibrationFrame === undefined ? 0 : take.calibrationFrame;
+  requireValid(index === 0 || (index === N_HISTORY-1 &&
+    Math.abs(frames[index]?.t - index/FPS) < 1e-6),
+  'Das Kalibrierungsbild muss im ersten Modellfenster liegen.');
+  const anchor = frames[index].head;
+  const [x0, h, z0] = anchor;
   requireValid(h > .5 && h < 2.6 && height > .5 && height < 3,
     'Bitte aufrecht starten und die Bodenhöhe prüfen.');
   const scale = height / h;
-  const [x,y,z,w] = headRotation(frames[0].head);
+  const [x,y,z,w] = headRotation(anchor);
   const fx = 2*(x*z + y*w), fz = 1 - 2*(x*x + y*y);
   const yaw = fx*fx + fz*fz < 1e-6 ? 0 : Math.atan2(fx, fz);
   const angle = -Math.atan2(rm[1], rm[0]) - yaw;
