@@ -8,3 +8,5 @@ __pycache__/
 DancingPoints-*.json
 tests/geometry/bin/
 tests/geometry/obj/
+*.dpw
+*.cms

@@ -1,0 +1,67 @@
+name: Quest - personal model preparation
+on:
+  push:
+    branches: [codex/quest-walzer-standalone]
+    paths: [.github/workflows/quest-personal-build.yml]
+permissions:
+  contents: read
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install --disable-pip-version-check gdown numpy onnx onnxruntime
+      - name: Fetch originals, verify and assemble one personal model pack
+        run: python3 ballroom/make_quest_pack.py --output "$RUNNER_TEMP/Walzer.dpw"
+      - name: Protect personal output before it leaves the build machine
+        run: |
+          cat > "$RUNNER_TEMP/recipient.crt" <<'CERT'
+          -----BEGIN CERTIFICATE-----
+          MIIEHzCCAoegAwIBAgIUHGzAKydrNqMLxaOErXy0moNqg24wDQYJKoZIhvcNAQEL
+          BQAwHzEdMBsGA1UEAwwUUGVyc29uYWwgUXVlc3QgYnVpbGQwHhcNMjYxMjIwMTc0
+          NjQ4WhcNMjYxMjIxMTc0NjQ4WjAfMR0wGwYDVQQDDBRQZXJzb25hbCBRdWVzdCBi
+          dWlsZDCCAaIwDQYJKoZIhvcNAQEBBQADggGPADCCAYoCggGBAJlOuI4wt/vaABRT
+          AEMNtgwxaLm0VMq0NrnJHTaA3TXtye2HxD0dbdZWvWkvpdw4WqncSAtWCXpAG1ZD
+          wLEJyeUwQzmdpEyNDuKwhHAI5jrNyKVX8R0V138Zo+9Oh0PU0vSPV0uz4D567f2O
+          oEHhx/TDNIp6Du1GMr4t9WC5amQJvZv5oloXgLUpeu/mXRxrR1wB4qRx9MxYJfE0
+          KQ+TM2vUDZFuQPz2E2Dj9zwlRvnePuNYnc/tELOaZdXWzrhzCTX/pu56g4VUhq1m
+          L+gcdS3CnwU6/DrAHcxgDPYf+R5CDJkUeUOE5Ezj+k6WzLvgqqlxms5eaVpTUcQ9
+          S7/F6eWBdBnD/qJplbTbh5EbyIOSNWn0fDaQmM1uUl/y0p+JrbyRpHdGCGlJcDSU
+          i7JOHkIjj4rqUKNnzmwW2EAvbZpH2kfYQ33zSXjzdip4wbxp+uC3sYvDP8DKGETy
+          dlWO/sw9xaBecVWstAjf+F2v2BbdUWWtNqXY3XR9+AXhp96dWwIDAQABo1MwUTAd
+          BgNVHQ4EFgQUHpcgwInKuZzRXgp7Ee4YEUEDBPkwHwYDVR0jBBgwFoAUHpcgwInK
+          uZzRXgp7Ee4YEUEDBPkwDwYDVR0TAQH/BAUwAwEB/zANBgkqhkiG9w0BAQsFAAOC
+          AYEAKGKZ1Q8TEQqG4FSgQRSsjv3nX9tVXkLELltIjnvPyflT9QBguM3vdk1ciXZS
+          xAGfGYg0QDltJG1dPGFJ3Wl4iyWATEODkU2qOBG9t0YdkPs2V31ZBHRTStEWmYgm
+          eAvUBLssEIjMon0Cqw+BFZGrRWrTI1pGZaTMxjARFzQAf/iUoRpiW6+UC/5/8S5A
+          nrr5f8O7HzA2X5X1841/Cahjr8cK1yCRKJqPv+BzTNvZY2+CFkqRMndGSw0CDBGk
+          FYimJY7eNR/hvGnHij0HXtiikls5LxM0LndIwjMsmMxlUtX8/AuEGDjzVEHA1xQK
+          P7uxp1Q5YxSMitseu2xk7fCHlnKKRtv5uK56N8LN9DyBmebngesu4Cu2WZvA/3WB
+          swWGKO8Bm0iNFYvuRorvrEZqpJ1pP/8zE/DRCFXPR2ewh1zkiAHLFYT8jT0YyHJx
+          e0zbZsDEqrAZ5zSrdUen93ZkePeEZKsiawvQ39olYdWdmqSlNkL+nsqeBs4e33pk
+          05pZ
+          -----END CERTIFICATE-----
+          CERT
+          cd "$RUNNER_TEMP"
+          sha256sum Walzer.dpw
+          openssl cms -encrypt -binary -outform DER -aes-256-gcm -in Walzer.dpw -out package.cms recipient.crt
+          split -b 44000000 -d package.cms piece-
+      - uses: actions/upload-artifact@v4
+        with:
+          name: single-recipient
+          path: ${{ runner.temp }}/piece-*
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts && npx playwright-core install --with-deps chromium
+      - name: Run real int8 predictions inside the browser worker
+        run: |
+          python3 -m http.server 8765 --directory webxr --bind 127.0.0.1 &
+          trap 'kill "$!"' EXIT
+          node webxr/walzer/checks/real-worker.mjs "$RUNNER_TEMP/Walzer.dpw"
