@@ -116,3 +116,7 @@ node_modules/
 server/data/
 tests/.tmp/
 .playwright/
+
+# Private data for the standalone Quest client
+*.dpw
+*.cms

@@ -1,4 +1,6 @@
-# Dancing Points für die Quest 2
+# Wiener Walzer in Unity am PC
+
+**Nur die Quest 2 verwenden** · [WebXR-Walzer öffnen](https://erikiss.github.io/dancing-points/walzer/) und der [Anleitung für die Brille](../docs/QUEST_WALZER.md) folgen. Die folgenden Startskripte sind nur für die PC-Variante gedacht.
 
 **Erster Versuch am PC** · Starte den Wiener Walzer der Autoren in Unity und sieh dir beide Paare von außen an. Dafür brauchst du keine Brille. Anschließend kannst du selbst die Führung übernehmen. Deine Aufnahme ersetzt dann die vorgegebene Dreipunktbewegung.
 
@@ -8,7 +10,7 @@ Es gibt keine Wertung, Trefferzonen oder Choreografie zum Nachspielen. Die WebXR
 
 Du brauchst **Unity Editor 2022.3.54f1** mit aktivierter Lizenz, **Git** und **Python ab 3.10**. Plane für Archiv und ausgepackte Dateien zusammen rund 18 GB ein, dazu Speicher für den Unity-Import. Der erste Import dauert. Die späteren Starts verwenden das vorhandene Projekt.
 
-1. [ZIP von GitHub laden](https://github.com/Erikiss/dancing-points/archive/refs/heads/codex/ballroom-quest-waltz.zip), vollständig entpacken und den Ordner `ballroom` öffnen.
+1. [ZIP von GitHub laden](https://github.com/Erikiss/dancing-points/archive/refs/heads/main.zip), vollständig entpacken und den Ordner `ballroom` öffnen.
 2. Unter Windows auf **Start-Walzer.cmd** doppelklicken. Unter Linux oder macOS in diesem Ordner `sh Start-Walzer.sh` aufrufen. Bei einer eigenen Unity-Installation kann `DP_UNITY` auf die Editor-Datei zeigen.
 3. Der Starter holt das [Originalprojekt](https://github.com/PeizhuoLi/dancing-points-unity/tree/dc493af92b2e9bce3ce7b617adaa4daed4285e95) und das [Demo-Archiv der Autoren](https://drive.google.com/file/d/1foaYyk1_v_kizXwhWPjSIadlZfCIYQYc/view) mit 8,95 GB. Für Downloads wird `gdown` lokal in einer eigenen Python-Umgebung installiert. Liegt `DancingPoints-Demos-Assets.tar` bereits neben dem Starter oder in deinem Downloads-Ordner, entfällt dieser Schritt.
 4. Warte, bis Unity den Import abgeschlossen hat. Wähle **Ballroom → 1  Originaldemo öffnen**, dann **▶ Play**. Schau in die **Game**-Ansicht. Du kannst dieselbe Szene auch direkt über `Assets/Projects/DancingPoints/Demos/Release-scenes/waltz-release.unity` öffnen.

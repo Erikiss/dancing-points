@@ -33,8 +33,35 @@ jobs:
       - uses: actions/configure-pages@v5
         with:
           enablement: true
+      - name: Exclude test files and reject private Walzer assets
+        run: |
+          set -eu
+          test -s webxr/walzer/index.html
+          if find webxr/walzer -type f \( -iname '*.onnx*' -o -iname '*.tar*' -o -iname '*.dpw' -o -iname '*.cms' -o -iname '*.json' \) -print -quit | grep -q .; then
+            echo "Unexpected data in the Walzer app" >&2
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/site"
+          rsync -a --exclude='/walzer/checks/' webxr/ "$RUNNER_TEMP/site/"
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: webxr
+          path: ${{ runner.temp }}/site
       - id: deployment
         uses: actions/deploy-pages@v4
+
+      - name: Verify the deployed Quest page and runtime
+        env:
+          BASE: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          set -eu
+          for file in walzer/index.html walzer/app.js walzer/sw.js vendor/ort/ort-wasm-simd-threaded.wasm; do
+            url="${BASE%/}/${file%index.html}"
+            for attempt in 1 2 3 4 5 6; do
+              if curl -fsSL --max-time 45 -o "$RUNNER_TEMP/live" "$url?v=$GITHUB_SHA" && cmp -s "webxr/$file" "$RUNNER_TEMP/live"; then
+                echo "Verified $url"
+                break
+              fi
+              if [ "$attempt" -eq 6 ]; then echo "Mismatch at $url" >&2; exit 1; fi
+              sleep 10
+            done
+          done

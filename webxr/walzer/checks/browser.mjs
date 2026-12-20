@@ -53,9 +53,9 @@ try {
   } else {
     // A real headset can save a take before a model is available. Exercise the
     // equivalent import and persistence path without WebXR privileges.
-    const pose=[0,1.7,0,0,0,0,1];
+    const reading=[0,1.7,0,0,0,0,1];
     const raw={format:'dancing-points-quest/1',space:'local-floor',units:'m',
-      frames:Array.from({length:31},(_,i)=>({t:i/30,head:pose,left:pose,right:pose}))};
+      frames:Array.from({length:31},(_,i)=>({t:i/30,head:reading,left:reading,right:reading}))};
     await page.setInputFiles('#motionFile',{name:'take.json',buffer:Buffer.from(JSON.stringify(raw)),mimeType:'application/json'});
     await page.waitForSelector('#raw:not([hidden])');
     assert.ok(await page.locator('#needsPack').isVisible());

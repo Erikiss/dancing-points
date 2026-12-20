@@ -1,10 +1,10 @@
 # Dancing Points · Paartanz mit der Quest 2
 
-**[Zum Wiener Walzer und zur Schritt-für-Schritt-Anleitung](ballroom/README.md)**
+**[Wiener Walzer im Quest Browser öffnen](https://erikiss.github.io/dancing-points/walzer/)** · [Link an die Brille senden](https://www.oculus.com/open_url/?url=https%3A%2F%2Ferikiss.github.io%2Fdancing-points%2Fwalzer%2F) · [Anleitung und Modellpaket](docs/QUEST_WALZER.md)
 
-Öffne zuerst die Originalszene in Unity am PC. Mit der Quest 2 kannst du anschließend Kopf und beide Controller aufzeichnen, die beiden berechneten Körper von außen betrachten und die Wiedergabe verlangsamen. Die Live-Partneransicht über USB ist experimentell. Für die Tanzanalyse gibt es keine Spielwertung.
+Öffne einmal dein persönliches Walzerpaket auf der Quest. Danach genügt ein Lesezeichen. Mit **Aufnehmen** zeichnest du Kopf und beide Controller auf. Die Brille berechnet anschließend beide Rollen. Du kannst das Paar von außen ansehen, drehen und in Zeitlupe abspielen. Die WebXR-Anwendung läuft ohne PC und ohne Spielwertung.
 
-Dieser Einstieg nutzt die veröffentlichten `VWaltz`-Netze. Der DD100-Walzer aus dem Paper ist ein separates Beispiel. Die bisherige WebXR-Spielversion ist im Folgenden dokumentiert.
+Die [Unity-Originalszene für den PC](ballroom/README.md) bleibt für Vergleichstests verfügbar. Die Startskripte gehören zu dieser Variante. Beide Wege verwenden Wiener Walzer aus der `VWaltz`-Modellfamilie. Der DD100-Walzer im Paper ist ein separates Beispiel. Die bisherige Spielversion auf der Startseite ist unten dokumentiert.
 
 ---
 
