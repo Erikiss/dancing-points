@@ -1,0 +1,24 @@
+name: Ballroom - public model audit
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/ballroom-quest-waltz]
+    paths: [.github/workflows/ballroom-archives.yml]
+permissions:
+  contents: read
+jobs:
+  audit:
+    strategy:
+      fail-fast: false
+      matrix:
+        bundle: [demo, checkpoints]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: ballroom
+      - run: python3 -m pip install --disable-pip-version-check gdown onnxruntime numpy
+      - name: Check official digest, inspect filenames and run a CPU forward pass
+        run: python3 ballroom/audit_archives.py --download ${{ matrix.bundle }} --smoke
