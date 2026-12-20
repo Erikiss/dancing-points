@@ -66,13 +66,13 @@ def quantize(src, dest, name):
     audit_archives.smoke_model(sess, name)
 
 
-def convert_models(path, temp):
-    bootstrap.verify_archive(path, bootstrap.ARCHIVE_SHA256)
+def convert_models(path, temp, digest=bootstrap.ARCHIVE_SHA256):
+    bootstrap.verify_archive(path, digest)
     converted = {}
     with tarfile.open(path, "r:*") as tar:
         _, targets = audit_archives.inventory(tar)
         if set(targets) != set(ORDER):
-            raise ValueError("Die vier VWaltz-Netze der Unity-Szene fehlen oder sind unvollständig.")
+            raise ValueError("Die vier VWaltz-Netze fehlen oder sind unvollständig.")
         for name in ORDER:
             entry = targets[name]
             if not 0 < entry.size <= audit_archives.MAX_MODEL:

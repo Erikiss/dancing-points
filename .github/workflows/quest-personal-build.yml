@@ -14,7 +14,7 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 -m pip install --disable-pip-version-check gdown numpy onnx onnxruntime
-      - name: Convert the verified Unity nets and keep the two matching scene clips for local calibration
+      - name: Convert four official VWaltz ONNX checkpoints
         run: |
           python3 - <<'PY'
           import tarfile, os, shutil, json, math, sys
@@ -23,16 +23,10 @@ jobs:
           root=Path(os.environ['RUNNER_TEMP'])
           folder=root/'bundle'
           folder.mkdir()
-          with m.archive(None,root,b.ARCHIVE,b.FILE_ID,b.ARCHIVE_BYTES) as src:
-              nets=m.convert_models(src,folder)
-              with tarfile.open(src) as f:
-                  for role,sex in [('leader','male'),('follower','female')]:
-                      name='VWaltz_04_001_'+sex+'_ROM_20221018_AM_01.asset'
-                      hits=[x for x in f if x.isfile() and x.name.endswith('/'+name) and 'VWaltz-simplified/' in x.name]
-                      assert len(hits)==1 and hits[0].size<500000000, (len(hits),name)
-                      print(name,hits[0].size)
-                      with f.extractfile(hits[0]) as data,(folder/(role+'.asset')).open('wb') as out:
-                          shutil.copyfileobj(data,out)
+          fid,size,expected=m.audit_archives.ARCHIVES['checkpoints']
+          with m.archive(None,root,'checkpoints.tar',fid,size) as src:
+              assert src.stat().st_size==size
+              nets=m.convert_models(src,folder,digest=expected)
           pose=json.loads(Path('webxr/models/free/init_pose.json').read_text())
           seed={r:{'pose':pose,'rm':rm} for r,rm in [('leader',[1,0,0,0]),('follower',[-1,0,0,.4])]}
           ex={'format':'dancing-points-quest/1','space':'local-floor','units':'m','calibrationFrame':14,'frames':[]}
