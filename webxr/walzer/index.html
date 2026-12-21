@@ -55,7 +55,8 @@
           <button id="turn">90° drehen</button>
         </div>
       </div>
-      <p class="hint" id="helpVR">In VR pausiert der Trigger, die Grifftaste wechselt das Tempo und der Stick dreht das Paar.</p>
+      <p class="hint" id="helpVR">Zurück zur App mit X links, A rechts oder durch Halten des Triggers.</p>
+      <p class="hint" id="comparePaper" hidden><a href="https://www.youtube.com/watch?v=JodZcfBqPSc&amp;t=282s" target="_blank" rel="noopener noreferrer">DD100-Walzer im Paper-Video ansehen ↗</a> · Ab 4:42 auf YouTube</p>
     </section>
     <section id="task" hidden>
       <div class="line"><strong id="operation"></strong><output id="pct"></output></div>
@@ -75,9 +76,10 @@
     <form method="dialog"><button class="quiet" aria-label="Schließen">Schließen</button></form>
     <section id="instructions" hidden>
       <h2>Dein erster Walzer</h2>
+      <p><strong>Zurück zur App</strong> · Drücke X am linken oder A am rechten Controller. Du kannst auch einen Trigger gut eine Sekunde halten. Das geht schon beim Warten auf die Controller. Eine laufende Aufnahme wird dabei beendet.</p>
       <ol>
         <li>Wähle „3D-Wiedergabe öffnen“ und eine gespeicherte 3D-Datei aus deinen Downloads. Mit „In VR ansehen“ stehst du am Rand der Tanzfläche.</li>
-        <li>Wähle „Aufnehmen“ für deine eigene Bewegung. Halte die Controller sichtbar, stehe aufrecht und schau geradeaus. Ein Trigger startet den Countdown von drei Sekunden. Drücke erneut, um zu stoppen.</li>
+        <li>Zum Anschauen reicht ein Controller. Zum Aufnehmen brauchst du beide. Wähle „Aufnehmen“, stehe aufrecht und schau geradeaus. Drücke den Trigger kurz für den Countdown von drei Sekunden. Drücke erneut, um zu stoppen.</li>
         <li>Teste zunächst zehn Sekunden im Stand, ohne Kabel und mit aktiver Spielgrenze. Lasse beim Tanzen genug Abstand zu Menschen und Gegenständen. Du siehst nur den virtuellen Boden.</li>
         <li>Mit dem privaten Walzerpaket berechnet die Brille nach der Aufnahme beide Rollen. Die Füße werden geschätzt. Du kannst auch erst aufnehmen und das Paket später öffnen. <a href="https://colab.research.google.com/github/Erikiss/dancing-points/blob/main/ballroom/Walzerpaket.ipynb" target="_blank" rel="noopener">Persönliches Paket in Colab erstellen</a>.</li>
       </ol>
@@ -98,6 +100,7 @@
       <p>Kopf- und Controllerbewegungen können persönliche Merkmale enthalten. Der Browser speichert das Paket, die jeweils letzte Aufnahme und Wiedergabe lokal, soweit Platz vorhanden ist. Unter „Dateien“ kannst du die gespeicherten Walzerdaten löschen. Entferne eigene Exporte und Downloads bei Bedarf getrennt.</p>
       <p>Andere Seiten derselben Domain können grundsätzlich auf denselben Browserspeicher zugreifen. Benutze auf gemeinsam genutzten Geräten nur dein eigenes Profil.</p>
       <h3>Grundlagen</h3>
+      <p>Das Beispielpaar entsteht aus der Kopf- und Handbewegung der Aufnahme VWaltz 04. Der im Paper-Video als „Waltz (DD100)“ bezeichnete Ausschnitt gehört zu einem separaten Test mit einem anderen Datensatz.</p>
       <p><a href="https://peizhuoli.github.io/dancing-points/" target="_blank" rel="noopener">Dancing Points · Li et al.</a> · Wiener Walzer, vier lokale INT8-Modelle. Die App liefert keine Trainingsdaten oder Gewichte mit.</p>
       <p><a href="../vendor/three.LICENSE">Three.js</a> · <a href="./ort-license.txt">ONNX Runtime Web</a> · <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener">GitHub-Datenschutz</a></p>
     </section>

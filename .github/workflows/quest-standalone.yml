@@ -28,6 +28,7 @@ jobs:
           python3 -m http.server 8765 --directory webxr --bind 127.0.0.1 &
           trap 'kill "$!"' EXIT
           node webxr/walzer/checks/browser.mjs
+          node webxr/walzer/checks/vr-return.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
