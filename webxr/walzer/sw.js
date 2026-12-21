@@ -1,7 +1,7 @@
 // A separate scope and cache for the headset. No weights or recordings in CacheStorage.
-const cacheName='quest-walzer-04';
+const cacheName='quest-walzer-05';
 const files=['./','./index.html','./style.css','./app.js','./auto.js','./capture.js','./viewer.js','./viewer-math.js',
-  './engine.js','./inference.js','./store.js','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png','./cover.svg',
+  './dd100.js','./dd100-worker.js','./engine.js','./inference.js','./store.js','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png','./cover.svg',
   './ort-license.txt','../vendor/three.LICENSE','../src/net/pipeline.js','../vendor/three.module.js',
   '../vendor/ort/ort.wasm.min.mjs','../vendor/ort/ort-wasm-simd-threaded.mjs','../vendor/ort/ort-wasm-simd-threaded.wasm'];
 const urls=new Set(files.map(path=>new URL(path,self.location).href));

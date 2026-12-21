@@ -1,5 +1,7 @@
 # Wiener Walzer mit der Quest und einem privaten Server
 
+[DD100-Walzer mit eigener Führung](DD100.md) ist als zusätzliches privates Paket verfügbar. Dort findest du den Vergleich mit einer aufgenommenen Tanzfolge und die gemessenen Abweichungen.
+
 ## Im Training
 
 **Aus VR zurück zur App**  

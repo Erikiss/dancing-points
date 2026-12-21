@@ -3,7 +3,8 @@
 Use a dedicated Serve port. Only the local Serve proxy and other trusted
 processes on this host may set the identity header. Never expose that port.
 The optional second listener does not trust identity headers and requires pairing.
-Replace the pack atomically and restart this service to publish a new version.
+An optional DD100_Waltz.dpdd next to the .dpw shares its access controls.
+Replace each pack atomically and restart this service to publish a new version.
 """
 import argparse
 import hashlib
@@ -22,10 +23,11 @@ import pairing
 
 WEB = Path(__file__).resolve().parents[1] / "webxr"
 MIB = 1024 ** 2
+DD100_NAME = "DD100_Waltz.dpdd"
 MODELS = ("mapping_leader", "tracking_leader", "mapping_follower", "tracking_follower")
 ASSETS = {"/walzer/" + name for name in (
     "style.css", "app.js", "auto.js", "capture.js", "viewer.js", "viewer-math.js",
-    "engine.js", "inference.js", "store.js", "sw.js", "manifest.webmanifest",
+    "engine.js", "inference.js", "dd100.js", "dd100-worker.js", "store.js", "sw.js", "manifest.webmanifest",
     "icon.svg", "icon-192.png", "icon-512.png", "cover.svg", "ort-license.txt",
 )} | {
     "/vendor/three.LICENSE", "/src/net/pipeline.js", "/vendor/three.module.js",
@@ -40,7 +42,7 @@ MARKER = b'<meta name="walzer-source" content="tailnet">'
 
 def require(condition):
     if not condition:
-        raise ValueError("Invalid DPWALTZ1 package")
+        raise ValueError("Invalid private dance package")
 
 
 def vector(values, size):
@@ -86,7 +88,7 @@ def version(stream):
     return stat.st_dev, stat.st_ino, stat.st_mtime_ns, stat.st_ctime_ns, stat.st_size
 
 
-class Package:
+class _VerifiedPackage:
     """Verify once in bounded memory, then reject changed files until restart."""
 
     def __init__(self, path):
@@ -95,18 +97,18 @@ class Package:
         with self.path.open("rb") as stream:
             self.version = version(stream)
             size = self.version[-1]
-            require(12 < size <= 512 * MIB)
+            require(12 < size <= self.max_bytes)
             prefix = stream.read(12)
+            require(len(prefix) == 12)
             magic, length = struct.unpack("<8sI", prefix)
-            require(magic == b"DPWALTZ1" and 0 < length <= 2 * MIB and length + 12 < size)
+            require(magic == self.magic and 0 < length <= self.max_header and length + 12 < size)
             raw = stream.read(length)
             digest = hashlib.sha256(prefix + raw)
             try:
                 header = json.loads(raw.decode("utf-8"))
-                validate_header(header)
-                for name, item in zip(MODELS, header["models"]):
+                for item in self.parts(header):
                     left = item["bytes"]
-                    require(item["name"] == name and type(left) is int and 0 < left <= 192 * MIB)
+                    require(type(left) is int and 0 < left <= min(size - stream.tell(), self.max_part))
                     model = hashlib.sha256()
                     while left:
                         chunk = stream.read(min(left, MIB))
@@ -118,7 +120,45 @@ class Package:
             except (ValueError, KeyError, TypeError, IndexError, AttributeError, RecursionError, OverflowError):
                 raise ValueError("Invalid header or model checksum") from None
             require(stream.tell() == size and version(stream) == self.version)
-        self.manifest = dict(format="DPWALTZ1", bytes=size, sha256=digest.hexdigest())
+        self.manifest = dict(format=magic.decode("ascii"), bytes=size, sha256=digest.hexdigest())
+
+
+class DD100Package(_VerifiedPackage):
+    magic = b"DPDD1001"
+    max_header = MIB
+    max_part = max_bytes = 64 * MIB
+
+    @staticmethod
+    def parts(header):
+        require(header["format"] == "DPDD1001" and header["style"] == "Waltz")
+        yield header["network"]
+        yield header["reference"]
+        if "video" in header:
+            yield header["video"]
+
+
+def optional_dd100(pack):
+    path = Path(pack).with_name(DD100_NAME)
+    require(not path.is_symlink())
+    return DD100Package(path) if path.exists() else None
+
+
+class Package(_VerifiedPackage):
+    magic = b"DPWALTZ1"
+    max_header = 2 * MIB
+    max_bytes = 512 * MIB
+    max_part = 192 * MIB
+
+    @staticmethod
+    def parts(header):
+        validate_header(header)
+        for name, item in zip(MODELS, header["models"]):
+            require(item["name"] == name)
+            yield item
+
+    def __init__(self, path):
+        super().__init__(path)
+        self.dd100 = optional_dd100(self.path)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -145,20 +185,21 @@ class Handler(BaseHTTPRequestHandler):
         if self.command != "HEAD":
             self.wfile.write(body)
 
-    def private(self, route):
+    def private(self, route, pack):
         sites = self.headers.get_all("Sec-Fetch-Site")
         origins = self.headers.get_all("Origin")
         if sites not in (None, ["same-origin"]) or origins not in (None, ["https://" + self.headers.get("Host", "")]):
             return self.reply(403)
-        pack = self.server.pack
         if self.server.device and self.server.pairings.state(self.device_token()) != "ready":
             return self.reply(403)
-        if route == "/walzer/private/bundle" and self.headers.get_all("X-Walzer-SHA256") != [pack.manifest["sha256"]]:
+        if pack is None:
+            return self.reply(404)
+        if route.endswith("/bundle") and self.headers.get_all("X-Walzer-SHA256") != [pack.manifest["sha256"]]:
             return self.reply(412)
         with pack.path.open("rb") as stream:
             if version(stream) != pack.version:
                 return self.reply(503)
-            if route == "/walzer/private/manifest":
+            if route.endswith("/manifest"):
                 return self.reply(200, json.dumps(pack.manifest).encode(), "application/json")
             if self.server.device and self.command == "GET":
                 if self.server.pairings.state(self.device_token(), consume=True) != "ready":
@@ -220,7 +261,9 @@ class Handler(BaseHTTPRequestHandler):
                 marker = MARKER.replace(b"tailnet", b"pair") if self.server.device else MARKER
                 return self.reply(200, html.replace(b"</head>", marker + b"</head>"), "text/html; charset=utf-8")
             if route in ("/walzer/private/manifest", "/walzer/private/bundle"):
-                return self.private(route)
+                return self.private(route, self.server.pack)
+            if route in ("/walzer/private/dd100/manifest", "/walzer/private/dd100/bundle"):
+                return self.private(route, self.server.pack.dd100)
             if route not in ASSETS:
                 return self.reply(404)
             asset = self.server.web / route[1:]

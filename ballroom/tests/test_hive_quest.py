@@ -29,7 +29,48 @@ def fixture(change=None):
     return struct.pack("<8sI", b"DPWALTZ1", len(raw)) + raw + b"".join(payload)
 
 
+def dd_fixture(change=None):
+    payload = (b"network", b"reference")
+    header = dict(format="DPDD1001", style="Waltz")
+    for key, data in zip(("network", "reference"), payload):
+        header[key] = dict(bytes=len(data), sha256=hashlib.sha256(data).hexdigest())
+    if change:
+        change(header)
+    raw = json.dumps(header).encode()
+    return struct.pack("<8sI", b"DPDD1001", len(raw)) + raw + b"".join(payload)
+
+
 class PackTest(unittest.TestCase):
+    def test_dd100_integrity_and_limits(self):
+        valid = dd_fixture()
+        cases = [
+            b"", b"bad" + valid[3:], valid[:-1], valid + b"!", valid[:-1] + b"!",
+            dd_fixture(lambda h: h.update(format="DPWALTZ1")),
+            dd_fixture(lambda h: h.update(style="Tango")),
+            dd_fixture(lambda h: h.pop("reference")),
+            dd_fixture(lambda h: h["network"].update(bytes=True)),
+            dd_fixture(lambda h: h["network"].update(bytes=0)),
+            dd_fixture(lambda h: h["network"].update(sha256="0" * 64)),
+            dd_fixture(lambda h: h["reference"].update(bytes=2**40)),
+            dd_fixture(lambda h: h.update(padding=" " * hive.MIB)),
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / hive.DD100_NAME
+            for index, data in enumerate(cases):
+                with self.subTest(case=index):
+                    path.write_bytes(data)
+                    with self.assertRaises(ValueError):
+                        hive.DD100Package(path)
+            path.write_bytes(valid)
+            with path.open("ab") as stream:
+                stream.truncate(64 * hive.MIB + 1)
+            with self.assertRaises(ValueError):
+                hive.DD100Package(path)
+            path.unlink()
+            path.symlink_to("missing")
+            with self.assertRaises(ValueError):
+                hive.optional_dd100(Path(tmp) / "pack.dpw")
+
     def test_refuse_corrupt_data(self):
         valid = fixture()
         cases = [
@@ -94,7 +135,8 @@ class EndpointTest(unittest.TestCase):
             conn.close()
 
     def test_identity_required_everywhere(self):
-        for path in ("/", "/walzer/", "/walzer/auto.js", PRIVATE + "manifest", PRIVATE + "bundle"):
+        for path in ("/", "/walzer/", "/walzer/auto.js", PRIVATE + "manifest", PRIVATE + "bundle",
+                     PRIVATE + "dd100/manifest", PRIVATE + "dd100/bundle"):
             self.request(path, 403, identity=False)
             self.request(path, 403, ("Tailscale-User-Login", "other@example.test"), identity=False)
             self.request(path, 403, LOGIN)
@@ -113,8 +155,34 @@ class EndpointTest(unittest.TestCase):
         for route in ("/walzer/", "/walzer/index.html?version=1"):
             self.assertEqual(self.request(route)[0], b"<head>" + hive.MARKER + b"</head>")
         self.assertEqual(self.request("/walzer/auto.js")[0], b"// auto")
-        for path in ("/pack.dpw", "/walzer/unlisted.js", "/walzer/../pack.dpw", "/walzer/private/"):
+        for filename in ("dd100.js", "dd100-worker.js"):
+            (self.server.web / "walzer" / filename).write_bytes(b"// dd100")
+            self.assertEqual(self.request("/walzer/" + filename)[0], b"// dd100")
+        for path in ("/pack.dpw", "/walzer/unlisted.js", "/walzer/../pack.dpw", "/walzer/private/",
+                     "/DD100_Waltz.dpdd", "/walzer/DD100_Waltz.dpdd", PRIVATE + "dd100/manifest",
+                     PRIVATE + "dd100/bundle"):
             self.request(path, 404)
+
+    def test_dd100_pin_and_stream(self):
+        path = self.pack.with_name(hive.DD100_NAME)
+        data = dd_fixture()
+        path.write_bytes(data)
+        self.server.pack = hive.Package(self.pack)
+        digest = hashlib.sha256(data).hexdigest()
+        manifest = PRIVATE + "dd100/manifest"
+        bundle = PRIVATE + "dd100/bundle"
+        pin = ("X-Walzer-SHA256", digest)
+        self.assertEqual(json.loads(self.request(manifest)[0]),
+                         dict(format="DPDD1001", bytes=len(data), sha256=digest))
+        self.request(bundle, 412, self.pin)
+        self.request(bundle, 412, pin, pin)
+        self.request(bundle, 403, pin, ("Origin", "https://other.invalid"))
+        self.request(manifest, 403, ("Sec-Fetch-Site", "cross-site"))
+        self.assertEqual(self.request(bundle, 200, pin)[0], data)
+        path.write_bytes(b"changed")
+        self.request(bundle, 503, pin)
+        self.request(manifest, 503)
+        self.assertEqual(self.request(PRIVATE + "bundle", 200, self.pin)[0], self.data)
 
     def test_pin_and_stream(self):
         body, _ = self.request(PRIVATE + "manifest", 200, ("Sec-Fetch-Site", "same-origin"))
