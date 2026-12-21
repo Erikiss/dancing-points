@@ -7,7 +7,7 @@ on:
         type: boolean
         default: false
   push:
-    paths: ['webxr/walzer/**', '.github/workflows/quest-standalone.yml', 'ballroom/make_quest_pack.py']
+    paths: ['webxr/walzer/**', '.github/workflows/quest-standalone.yml', 'ballroom/make_quest_pack.py', 'ballroom/*hive*.py', 'ballroom/pairing.py']
 permissions:
   contents: read
 jobs:
@@ -41,6 +41,14 @@ jobs:
           python3 -m http.server 8765 --directory webxr --bind 127.0.0.1 &
           trap 'kill "$!"' EXIT
           node webxr/walzer/checks/browser.mjs "$RUNNER_TEMP/runtime-test.dpw"
+      - name: Verify the two isolated local listeners with the runtime fixture
+        run: |
+          python3 ballroom/install_hive_quest.py --check-only --pairing --pack "$RUNNER_TEMP/runtime-test.dpw"
+          python3 ballroom/hive_quest.py --login test@example.invalid --pair-port 8794 --device-host node.test.ts.net --pack "$RUNNER_TEMP/runtime-test.dpw" &
+          trap 'kill "$!"' EXIT
+          curl --retry 5 --retry-connrefused -fsS -o /dev/null http://127.0.0.1:8794/walzer/
+          node webxr/walzer/checks/hive.mjs
+          node webxr/walzer/checks/pair.mjs
       - name: Optional offline browser test with original VWaltz networks
         if: inputs.real
         run: |

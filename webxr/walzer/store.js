@@ -110,4 +110,7 @@ async function use(mode, run) {
 export const get = key => use('readonly', store => store.get(key));
 export const put = (key, value) => use('readwrite', store => store.put(value, key));
 export const remove = key => use('readwrite', store => store.delete(key));
-export const clear = () => use('readwrite', store => store.clear());
+export const clear = (disableSync=false) => use('readwrite', store => {
+  const request=store.clear();
+  return disableSync ? store.put(true,'syncOff') : request;
+});

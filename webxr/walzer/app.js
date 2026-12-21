@@ -1,3 +1,4 @@
+import {managed, pairing, fetchPack} from './auto.js';
 import {parseBundle,get,put,clear,remove} from './store.js';
 import {resample} from './engine.js';
 import {record,reasons} from './capture.js';
@@ -7,6 +8,7 @@ import {analyseClip} from './viewer-math.js';
 const $ = id => document.getElementById(id);
 let pack, take, viewer, clip, work, busy=true, supported=false, running=false, angle=0;
 let storageNote='', latest='', lastKind='', xrActive=false;
+let syncOff=false;
 const prompt = $('dialog');
 function notify(text='', error=false) {
   $('notice').textContent=[text,storageNote].filter(Boolean).join(' ');
@@ -32,6 +34,11 @@ function ui() {
     'In VR pausiert der Trigger, die Grifftaste wechselt das Tempo und der Stick dreht das Paar.' :
     'Ziehe das Bild zum Drehen. Für VR und eigene Aufnahmen öffne diese Seite im Quest Browser.';
   $('pick').disabled=$('manage').disabled=busy;
+  $('sync').hidden=!managed;
+  if(managed) $('tip').textContent=pairing ?
+    'Wähle „Vom Server laden“ für einen neuen Code. Auf deinem Tablet kannst du die Übertragung freigeben.':
+    'Wähle „Vom Server laden“, sobald dein privater Walzerdienst erreichbar ist.';
+  $('retry').hidden=busy || !managed || !!pack;
   $('task').hidden=!busy;
   $('fileStatus').textContent=[pack?'Paket geladen':'Kein Modellpaket',take?'Aufnahme vorhanden':'Keine Aufnahme',
     clip?'Wiedergabe vorhanden':'Keine Wiedergabe'].join(' · ');
@@ -122,6 +129,67 @@ async function compute(input,kind) {
 function example() {
   if(pack?.exampleTake) return compute({...pack.exampleTake,calibrationFrame:14},'example');
 }
+// The private server opts in. A paired Quest only requests when needed. A manually selected model wins.
+// Use a single IndexedDB write after all hashes pass. Never clear a take on update.
+async function syncPack() {
+  const resume=running;
+  const controller=new AbortController();
+  const cancel=()=>controller.abort();
+  start('Privates Walzerpaket prüfen',true);
+  $('progressText').textContent='Das Modell wird auf der Brille gespeichert. Deine Bewegungen bleiben hier.';
+  work={cancel};
+  let next;
+  try {
+    next=await fetchPack(pack?.serverHash,controller.signal,(label,ratio)=>{
+      $('operation').textContent=label;
+      progress(ratio);
+    },code=>{
+      $('pairCode').textContent=code;
+      $('pairCode').hidden=!code;
+      $('operation').textContent=code?'Quest koppeln':'Walzerpaket prüfen';
+      $('progressText').textContent=code?
+        'Gib diesen Code innerhalb von fünf Minuten auf deinem Tablet auf der privaten Seite „Quest koppeln“ ein.':
+        'Das Modell wird auf der Brille gespeichert. Deine Bewegungen bleiben hier.';
+    });
+    if(controller.signal.aborted) throw new Error();
+    $('stop').hidden=true;
+    if(next){
+      $('operation').textContent='Walzerpaket speichern';
+      try { await put('pack',next); }
+      catch {
+        if(pack) throw new Error('Zu wenig Speicher für das neue Modell.');
+        storageNote='Das Modell steht nur bis zum Schließen zur Verfügung. Prüfe den freien Speicher.';
+      }
+      pack=next;
+      navigator.storage?.persist?.().catch(()=>{});
+    }
+  } catch(e) {
+    const reason=controller.signal.aborted?'Laden abgebrochen.':
+      e.message?.startsWith('Dieses Tailscale') || e.message?.startsWith('Zu wenig') || e.message?.startsWith('Der Code') ?
+        e.message : pairing ? 'Kopplung oder Laden fehlgeschlagen. Prüfe die Verbindung und wähle „Vom Server laden“.' : 'Privates Paket nicht geladen. Prüfe Tailscale und die Verbindung zum Server.';
+    finish(reason+(pack?' Das vorhandene Modell bleibt verfügbar.':''),!pack);
+    return;
+  } finally {
+    work=null;
+    if(resume) viewer?.play(true);
+  }
+  if(!next) {
+    if(!clip && !take && pack?.exampleTake) return example();
+    return finish('Privates Walzerpaket ist aktuell.');
+  }
+  if(!clip && take) return compute(take,'own');
+  if((!clip || lastKind==='example') && pack.exampleTake) return example();
+  finish('Privates Walzerpaket geladen. Deine gespeicherte Wiedergabe bleibt erhalten.');
+}
+async function requestSync() {
+  if(busy || xrActive || !managed) return;
+  prompt.close();
+  syncOff=false;
+  void remove('syncOff').catch(()=>{});
+  return syncPack();
+}
+$('sync').onclick=$('retry').onclick=requestSync;
+
 async function importPack(file) {
   start('Walzerpaket prüfen');
   try {
@@ -199,7 +267,8 @@ $('erase').onclick=async()=>{
   prompt.close();
   start('Daten löschen');
   try {
-    await clear();
+    await clear(managed);
+    syncOff=managed;
     viewer?.dispose();
     pack=clip=take=viewer=undefined;
     storageNote=latest=lastKind='';
@@ -236,10 +305,13 @@ async function init() {
     }).catch(()=>{});
   }
   let saved;
-  try { [pack,take,saved]=await Promise.all(['pack','take','clip'].map(get)); }
+  try { [pack,take,saved,syncOff]=await Promise.all(['pack','take','clip','syncOff'].map(get)); }
   catch { storageNote='Kein lokaler Speicher. Sichere Aufnahmen, bevor du die Seite schließt.'; }
   try {
     if(saved?.data) display(saved.data,saved.kind);
+    if(managed && !syncOff && (!pack || (pack.serverHash && !pairing)) && (!pack || navigator.onLine!==false)) {
+      return syncPack();
+    }
     finish('');
   } catch(e) {
     await remove('clip').catch(()=>{});

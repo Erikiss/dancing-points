@@ -8,6 +8,10 @@ Wähle **3D-Wiedergabe öffnen** und die gespeicherte 3D-JSON-Datei. Auf der Que
 
 ## Einmal einrichten
 
+**Mit einem eigenen Server** kannst du die [Quest mit dem Tablet koppeln](QUEST_HIVE.md). Dann lädt die Brille das Modell automatisch. Der öffentliche GitHub-Pages-Link hat keinen Zugriff auf den privaten Dienst.
+
+**Ohne eigenen Server** nutzt du den Dateiimport.
+
 1. Lade dein persönliches `Wiener_Walzer.dpw` im Browser der Brille herunter. Die Datei enthält die vier Walzermodelle. Sie ist separat und wird auf GitHub Pages nicht mitgeliefert.
 2. Öffne den Link oben in einem normalen Browserfenster. Lege ein Lesezeichen an. Wähle **Walzerpaket öffnen** und dann die Datei in deinen Downloads. Lass das Fenster während der Prüfung und Berechnung geöffnet.
 3. Wähle **In VR ansehen**. Das Paar steht auf einer virtuellen Fläche vor dir. Die Kamera folgt deinem Kopf. Mit dem Stick drehst du die Ansicht, der Trigger pausiert und die Grifftaste wechselt das Tempo. Im Browserfenster gibt es außerdem Einzelbilder und Vierteltempo.
