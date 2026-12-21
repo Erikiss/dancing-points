@@ -87,11 +87,11 @@ WantedBy=multi-user.target
 """
 
 
-def ready(login, manifest):
+def ready(login, manifest, route="/walzer/private/manifest"):
     for _ in range(60):
         conn = http.client.HTTPConnection("127.0.0.1", 8793, timeout=2)
         try:
-            conn.request("GET", "/walzer/private/manifest", headers={"Tailscale-User-Login": login})
+            conn.request("GET", route, headers={"Tailscale-User-Login": login})
             result = conn.getresponse()
             if result.status == 200 and json.loads(result.read(2048)) == manifest:
                 return
@@ -105,13 +105,14 @@ def ready(login, manifest):
 
 def publish_device():
     # The untrusted listener must require a session even if a proxy header is present.
-    conn = http.client.HTTPConnection("127.0.0.1",8794,timeout=4)
-    try:
-        conn.request("GET","/walzer/private/manifest")
-        if conn.getresponse().status != 403:
-            raise ValueError("Kopplungsschutz nicht aktiv.")
-    finally:
-        conn.close()
+    for route in ("/walzer/private/manifest", "/walzer/private/dd100/manifest"):
+        conn = http.client.HTTPConnection("127.0.0.1", 8794, timeout=4)
+        try:
+            conn.request("GET", route)
+            if conn.getresponse().status != 403:
+                raise ValueError("Kopplungsschutz nicht aktiv.")
+        finally:
+            conn.close()
     routes=json.loads(run("tailscale","serve","status","--json"))
     if not isinstance(routes,dict) or re.search(r"(?<![0-9])(10000|8794)(?![0-9])", json.dumps(routes)):
         raise ValueError("Kopplungsport bereits belegt.")
@@ -138,6 +139,7 @@ def install(login, pack, pairing, assets, manifest, funnel=False):
     if state["BackendState"] != "Running" or not re.fullmatch(r"[a-z0-9.-]+\.ts\.net", dns):
         raise ValueError("Tailscale und MagicDNS auf dem Server prüfen.")
     free_routes(pairing, funnel)
+    dd100 = hive.optional_dd100(pack)
     with ExitStack() as rollback:
         run("useradd", "--system", "--user-group", "--no-create-home", "--home-dir",
             "/nonexistent", "--shell", shutil.which("nologin") or "/sbin/nologin", NAME)
@@ -153,10 +155,17 @@ def install(login, pack, pairing, assets, manifest, funnel=False):
                     (HOME / directory).chmod(0o755)
             shutil.copyfile(SOURCE / rel, dst)
             dst.chmod(0o644)
-        shutil.copyfile(pack, HOME / PACK)
-        (HOME / PACK).chmod(0o640)
-        os.chown(HOME / PACK, 0, gid)
-        if hive.Package(HOME / PACK).manifest != manifest:
+        packages = [(pack, HOME / PACK)]
+        if dd100:
+            packages.append((dd100.path, HOME / hive.DD100_NAME))
+        for src, dst in packages:
+            shutil.copyfile(src, dst, follow_symlinks=False)
+            if dst.is_symlink():
+                raise ValueError("Verlinktes Paket abgelehnt.")
+            dst.chmod(0o640)
+            os.chown(dst, 0, gid)
+        installed = hive.Package(HOME / PACK)
+        if installed.manifest != manifest or (dd100 and installed.dd100.manifest != dd100.manifest):
             raise ValueError("Paket hat sich beim Kopieren geändert.")
         (HOME / "login.env").write_text(f"LOGIN={login}\n", encoding="ascii")
         (HOME / "login.env").chmod(0o600)
@@ -170,6 +179,8 @@ def install(login, pack, pairing, assets, manifest, funnel=False):
         rollback.callback(run, "systemctl", "disable", "--now", UNIT.name, check=False)
         run("systemctl", "enable", "--now", UNIT.name)
         ready(login, manifest)
+        if dd100:
+            ready(login, dd100.manifest, "/walzer/private/dd100/manifest")
         free_routes(pairing, funnel)
         run("tailscale", "serve", "--bg", "--https=8443", TARGET)
         rollback.pop_all()

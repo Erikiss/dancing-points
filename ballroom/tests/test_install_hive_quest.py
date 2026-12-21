@@ -9,6 +9,7 @@ from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import install_hive_quest as app
+from test_hive_quest import dd_fixture
 
 
 class Installer(unittest.TestCase):
@@ -74,6 +75,20 @@ class Installer(unittest.TestCase):
             self.assertEqual(run.call_args, call("tailscale","funnel","--bg","--https=10000","http://127.0.0.1:8794"))
 
     def test_private_deployment(self):
+        self.deploy()
+        self.assertFalse((app.HOME / app.hive.DD100_NAME).exists())
+
+    def test_dd100_private_deployment(self):
+        sidecar = self.pack.with_name(app.hive.DD100_NAME)
+        sidecar.write_bytes(dd_fixture())
+        app.hive.Package.return_value.dd100 = app.hive.DD100Package(sidecar)
+        self.deploy()
+        copy = app.HOME / app.hive.DD100_NAME
+        self.assertEqual(copy.read_bytes(), sidecar.read_bytes())
+        self.assertEqual(copy.stat().st_mode & 0o777, 0o640)
+        self.assertFalse(list((app.HOME / "webxr").rglob("*.dpdd")))
+
+    def deploy(self):
         def command(*args, **kwargs):
             if args[:2] == ("tailscale", "status"):
                 return json.dumps({"Self":{"DNSName":"ec2.test.ts.net."},"BackendState":"Running"})

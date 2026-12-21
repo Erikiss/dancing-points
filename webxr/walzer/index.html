@@ -30,14 +30,25 @@
       <img class="cover" src="cover.svg" alt="" width="540" height="540">
     </section>
     <section id="workspace" hidden>
+      <div class="row models" id="modes" hidden>
+        <div class="switch" role="group" aria-label="Modell für die nächste Aufnahme">
+          <button id="vwMode" aria-pressed="true">Wiener Walzer</button>
+          <button id="ddMode" aria-pressed="false">DD100-Walzer</button>
+        </div>
+        <span id="modeInfo" class="hint"></span>
+      </div>
       <div class="top">
         <div><p class="overline" id="source">Wiener Walzer</p><h2 id="title">Wiedergabe</h2></div>
         <div class="row">
           <button id="addPack">Walzerpaket öffnen</button>
           <button id="example">Beispiel</button>
+          <button id="ddReference" hidden>Referenz</button>
+          <button id="ddTest" hidden>3-Punkt-Test</button>
+          <button id="ddVideo" hidden>Video-Vergleich</button>
           <button id="new" class="primary">Aufnehmen</button>
         </div>
       </div>
+      <p class="hint" id="videoInfo" hidden>Diese DD100-Aufnahme ähnelt der rechten Seite im Paper-Video. Die Zuordnung ist unbestätigt. Der 3-Punkt-Test nutzt eine andere Sequenz.</p>
       <div class="stage" id="stage" hidden>
         <canvas id="canvas" aria-label="Dreidimensionale Ansicht. Ziehen dreht die Kamera."></canvas>
         <div class="legend"><span>Leader</span><span>Follower</span></div>
@@ -56,6 +67,7 @@
         </div>
       </div>
       <p class="hint" id="helpVR">Zurück zur App mit X links, A rechts oder durch Halten des Triggers.</p>
+      <p class="hint" id="ddHint" hidden>Starte in geschlossener Standardhaltung mit der linken Hand höher als der rechten. Die Brille erfasst Kopf und beide Controller. Teste zunächst 6 bis 10 Sekunden im Stand mit aktiver Spielgrenze.</p>
       <p class="hint" id="comparePaper" hidden><a href="https://www.youtube.com/watch?v=JodZcfBqPSc&amp;t=282s" target="_blank" rel="noopener noreferrer">DD100-Walzer im Paper-Video ansehen ↗</a> · Ab 4:42 auf YouTube</p>
     </section>
     <section id="task" hidden>
@@ -72,6 +84,7 @@
   </main>
   <footer><span id="local">Verarbeitung auf diesem Gerät</span><button class="quiet" id="privacy">Datenschutz &amp; Quellen</button></footer>
   <input id="packFile" type="file" hidden><input id="motionFile" type="file" hidden>
+  <input id="ddFile" type="file" hidden>
   <dialog id="dialog">
     <form method="dialog"><button class="quiet" aria-label="Schließen">Schließen</button></form>
     <section id="instructions" hidden>
@@ -83,25 +96,37 @@
         <li>Teste zunächst zehn Sekunden im Stand, ohne Kabel und mit aktiver Spielgrenze. Lasse beim Tanzen genug Abstand zu Menschen und Gegenständen. Du siehst nur den virtuellen Boden.</li>
         <li>Mit dem privaten Walzerpaket berechnet die Brille nach der Aufnahme beide Rollen. Die Füße werden geschätzt. Du kannst auch erst aufnehmen und das Paket später öffnen. <a href="https://colab.research.google.com/github/Erikiss/dancing-points/blob/main/ballroom/Walzerpaket.ipynb" target="_blank" rel="noopener">Persönliches Paket in Colab erstellen</a>.</li>
       </ol>
+      <h3>DD100-Walzer</h3>
+      <p>Auf deinem privaten Server wählst du „DD100-Walzer“. Falls ein Code erscheint, bestätige ihn am Tablet. Eine eigene .dpdd-Datei kannst du unter „Dateien“ mit „DD100-Paket wählen“ öffnen.</p>
+      <p>Die App speichert das zusätzliche Modell separat. Hast du schon eine geeignete Aufnahme, wird sie mit diesem Modell erneut berechnet. Andernfalls siehst du die Referenz.</p>
+      <p>„Referenz“ zeigt die aufgezeichnete Paarbewegung aus dem DD100-Datensatz. „3-Punkt-Test“ schätzt beide Körper aus Kopf und Handgelenken der führenden Person derselben Sequenz. Mit „Aufnehmen“ oder „Letzte Aufnahme berechnen“ verwendest du deine eigene Führung.</p>
+      <p>„Video-Vergleich“ spielt eine weitere Aufnahme aus DD100 direkt ab, sofern dein Paket sie enthält. Sie stammt aus den Trainingsdaten und ähnelt der rechten Seite im Paper-Video. Die Zuordnung ist unbestätigt. Die App verwendet sie ausschließlich zur Ansicht.</p>
+      <p>Die DD100-Variante ist ein eigenes experimentelles Modell. Fußpositionen und Partnerbewegung sind Schätzungen. Das Ergebnis eignet sich zum Vergleichen und liefert keine Turnierwertung.</p>
       <p>Maximal 30 Sekunden pro Aufnahme. Bei Trackingverlust endet die Folge. Die letzte gültige Aufnahme wird ersetzt, sobald du eine neue speicherst. Mit „Aufnahme sichern“ kannst du die drei Sensorspuren vorher als JSON exportieren.</p>
       <p>Eine gespeicherte 3D-Wiedergabe kannst du auch auf dem Tablet ohne Modellpaket ansehen. Ziehen dreht die Kamera. Zwei Finger ändern den Abstand.</p>
     </section>
     <section id="files" hidden>
       <h2>Lokale Dateien</h2>
       <p id="fileStatus"></p>
+      <button id="read">Aufnahme oder Wiedergabe öffnen</button>
+      <h3>Wiener Walzer</h3>
       <button id="sync" hidden>Vom Server laden</button>
-      <button id="replace">Walzerpaket wählen</button><button id="read">Aufnahme oder Wiedergabe öffnen</button>
+      <button id="replace">Walzerpaket wählen</button>
+      <h3>DD100-Walzer</h3>
+      <button id="ddSync" hidden>DD100 vom Server laden</button>
+      <button id="ddImport">DD100-Paket wählen (.dpdd)</button>
       <p>Verwende nur ein eigenes, vertrauenswürdiges Modellpaket. Die Prüfsummen erkennen Übertragungsfehler.</p>
       <button id="erase" class="danger">Lokale Walzerdaten löschen</button>
     </section>
     <section id="about" hidden>
       <h2>Datenschutz</h2>
-      <p>Der Webserver sieht beim Laden Verbindungsdaten wie die IP-Adresse. Bei der Serverversion lädt die App das Walzerpaket vom selben Server. Mit „Vom Server laden“ kannst du es nach dem Löschen erneut abrufen. Die Anwendung verwendet keine Analyse- oder Werbedienste. Sie lädt deine Bewegungen und Modellgewichte nicht hoch.</p>
-      <p>Kopf- und Controllerbewegungen können persönliche Merkmale enthalten. Der Browser speichert das Paket, die jeweils letzte Aufnahme und Wiedergabe lokal, soweit Platz vorhanden ist. Unter „Dateien“ kannst du die gespeicherten Walzerdaten löschen. Entferne eigene Exporte und Downloads bei Bedarf getrennt.</p>
+      <p>Der Webserver sieht beim Laden Verbindungsdaten wie die IP-Adresse. Bei der Serverversion lädt die App die ausgewählten Modelle vom selben Server. Die Anwendung verwendet keine Analyse- oder Werbedienste. Sie lädt deine Bewegungen und Modellgewichte nicht hoch.</p>
+      <p>Kopf- und Controllerbewegungen können persönliche Merkmale enthalten. Der Browser speichert die Modellpakete, die jeweils letzte Aufnahme und Wiedergabe lokal, soweit Platz vorhanden ist. Unter „Dateien“ kannst du die gespeicherten Walzerdaten löschen. Entferne eigene Exporte und Downloads bei Bedarf getrennt.</p>
       <p>Andere Seiten derselben Domain können grundsätzlich auf denselben Browserspeicher zugreifen. Benutze auf gemeinsam genutzten Geräten nur dein eigenes Profil.</p>
       <h3>Grundlagen</h3>
       <p>Das Beispielpaar entsteht aus der Kopf- und Handbewegung der Aufnahme VWaltz 04. Der im Paper-Video als „Waltz (DD100)“ bezeichnete Ausschnitt gehört zu einem separaten Test mit einem anderen Datensatz.</p>
-      <p><a href="https://peizhuoli.github.io/dancing-points/" target="_blank" rel="noopener">Dancing Points · Li et al.</a> · Wiener Walzer, vier lokale INT8-Modelle. Die App liefert keine Trainingsdaten oder Gewichte mit.</p>
+      <p><a href="https://peizhuoli.github.io/dancing-points/" target="_blank" rel="noopener noreferrer">Dancing Points · Li et al.</a> · Wiener Walzer, vier lokale INT8-Modelle.</p>
+      <p><a href="https://github.com/lisiyao21/Duolando#dd100-data" target="_blank" rel="noopener noreferrer">DD100 · Duolando</a> · Das separate private DD100-Paket enthält eine Referenz und ein eigenständig trainiertes Modell. Die Filmszene ist als Video verlinkt.</p>
       <p><a href="../vendor/three.LICENSE">Three.js</a> · <a href="./ort-license.txt">ONNX Runtime Web</a> · <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener">GitHub-Datenschutz</a></p>
     </section>
   </dialog>
