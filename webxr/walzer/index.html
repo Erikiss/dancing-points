@@ -24,6 +24,7 @@
         <p class="description">Sieh dir das Tanzpaar aus jedem Winkel an oder zeichne deine eigene Führung mit der Brille und beiden Controllern auf.</p>
         <div class="row" id="first"><button class="primary" id="openClip">3D-Wiedergabe öffnen</button><button id="captureOnly" hidden>Aufnehmen</button></div>
         <p class="hint" id="tip">Für eine Wiedergabe wähle eine 3D-Datei im JSON-Format. Um aus deiner eigenen Aufnahme ein Paar zu berechnen, lade einmalig dein privates Walzerpaket.</p>
+        <button id="retry" hidden>Vom Server laden</button>
         <button id="pick" class="link" disabled>Walzerpaket öffnen</button>
       </div>
       <img class="cover" src="cover.svg" alt="" width="540" height="540">
@@ -58,6 +59,7 @@
     </section>
     <section id="task" hidden>
       <div class="line"><strong id="operation"></strong><output id="pct"></output></div>
+      <output id="pairCode" hidden></output>
       <progress id="progress" max="1"></progress>
       <p class="hint" id="progressText">Bitte lass dieses Fenster geöffnet.</p>
       <button id="stop" hidden>Abbrechen</button>
@@ -85,13 +87,14 @@
     <section id="files" hidden>
       <h2>Lokale Dateien</h2>
       <p id="fileStatus"></p>
+      <button id="sync" hidden>Vom Server laden</button>
       <button id="replace">Walzerpaket wählen</button><button id="read">Aufnahme oder Wiedergabe öffnen</button>
       <p>Verwende nur ein eigenes, vertrauenswürdiges Modellpaket. Die Prüfsummen erkennen Übertragungsfehler.</p>
       <button id="erase" class="danger">Lokale Walzerdaten löschen</button>
     </section>
     <section id="about" hidden>
       <h2>Datenschutz</h2>
-      <p>GitHub Pages liefert die Programmdateien aus und verarbeitet dabei Verbindungsdaten wie die IP-Adresse. Die Anwendung verwendet keine Analyse- oder Werbedienste. Sie lädt deine Bewegungen und Modellgewichte nicht hoch.</p>
+      <p>Der Webserver sieht beim Laden Verbindungsdaten wie die IP-Adresse. Bei der Serverversion lädt die App das Walzerpaket vom selben Server. Mit „Vom Server laden“ kannst du es nach dem Löschen erneut abrufen. Die Anwendung verwendet keine Analyse- oder Werbedienste. Sie lädt deine Bewegungen und Modellgewichte nicht hoch.</p>
       <p>Kopf- und Controllerbewegungen können persönliche Merkmale enthalten. Der Browser speichert das Paket, die jeweils letzte Aufnahme und Wiedergabe lokal, soweit Platz vorhanden ist. Unter „Dateien“ kannst du die gespeicherten Walzerdaten löschen. Entferne eigene Exporte und Downloads bei Bedarf getrennt.</p>
       <p>Andere Seiten derselben Domain können grundsätzlich auf denselben Browserspeicher zugreifen. Benutze auf gemeinsam genutzten Geräten nur dein eigenes Profil.</p>
       <h3>Grundlagen</h3>
