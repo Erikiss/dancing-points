@@ -1,0 +1,177 @@
+name: Prepare private Quest model and test offline
+on:
+  push:
+    branches: [codex/quest-pack-20261221]
+    paths: [.github/workflows/quest-personal-check.yml]
+permissions:
+  contents: read
+jobs:
+  model:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install -q gdown numpy onnx onnxruntime
+      - name: Fetch and verify the two originals separately
+        run: |
+          python3 -u - <<'PY'
+          import json,os,sys,tarfile,shutil
+          from pathlib import Path
+          import gdown
+          from ballroom import make_quest_pack as m, bootstrap as b
+          sys.path.insert(0,str(Path('ballroom/tests').resolve()))
+          import real_pair as pair
+          tmp=Path(os.environ['RUNNER_TEMP'])
+          output=tmp/'local'
+          output.mkdir()
+          have={}
+          for key,file_id,size in [('demo',b.FILE_ID,b.ARCHIVE_BYTES),('motion',pair.DRIVE_ID,pair.SIZE)]:
+              print('Checking',key)
+              try:
+                  with m.archive(None,tmp,key+'.tar',file_id,size) as path:
+                      if key=='demo':
+                          nets=m.convert_models(path,output)
+                          with tarfile.open(path) as f:
+                              for role,sex in [('leader','male'),('follower','female')]:
+                                  n='VWaltz_04_001_'+sex+'_ROM_20221018_AM_01.asset'
+                                  matches=[e for e in f if e.isfile() and e.name.endswith('/'+n) and 'VWaltz-simplified/' in e.name]
+                                  if len(matches)==1 and matches[0].size<150000000:
+                                      with f.extractfile(matches[0]) as src,(output/(role+'.asset')).open('wb') as dst:
+                                          shutil.copyfileobj(src,dst)
+                      else:
+                          seed,_,example=m.motion(pair.pair(path),pair.dp)
+                          (output/'motion.json').write_text(json.dumps(dict(seed=seed,exampleTake=example),allow_nan=False))
+                      have[key]=True
+              except gdown.exceptions.FileURLRetrievalError as e:
+                  print(key,'download unavailable:',str(e)[:360])
+          if len(have)==2:
+              m.write_pack(tmp/'Wiener_Walzer.dpw',nets,seed,example)
+          elif not have:
+              sys.exit('Both Drive originals temporarily unavailable')
+          else:
+              print('Preserving only verified intermediate data',sorted(have))
+          PY
+      - name: Seal result for the recipient before transfer
+        run: |
+          set -eu
+          cd "$RUNNER_TEMP"
+          cat > cert.pem <<'CERT'
+          -----BEGIN CERTIFICATE-----
+          MIIEHzCCAoegAwIBAgIUX4euu3QbyCuXsiDEzZH+0pxr6VIwDQYJKoZIhvcNAQEL
+          BQAwHzEdMBsGA1UEAwwUU2luZ2xlIHJlY2lwaWVudCBEUFcwHhcNMjYxMjIxMDg0
+          OTIzWhcNMjYxMjI0MDg0OTIzWjAfMR0wGwYDVQQDDBRTaW5nbGUgcmVjaXBpZW50
+          IERQVzCCAaIwDQYJKoZIhvcNAQEBBQADggGPADCCAYoCggGBANGOBLxRW7Iyhj17
+          PyrL0jIMOPzAm8LeycVkLVFFEF0OBvdfAH4VYQCbHdJ9/raNYh3mnsyyBJnVK2lV
+          8yDYLzdpgosabhlDVaiCpkagsjXec8eIRTJqtSZuolNjxkLXsPJ3H0z68MF1pCnE
+          37NLaaly7+VSwqjXhMJv5teYuR+xP8VqpGP8/J5lAiBgQHVpjB27p6PYDFG/RNj5
+          pm3dDOKMYODuGIGDRCwH4e19lJyFIOf6fQfcFDZiKnT0ulHTO4cwcLjBHr3biDOf
+          x5UhSfs4bExusmumY/EHfj7T0BpqAoZd9VaZp0wEsTapFPGNSaXaTIWoqubuyYPW
+          Y03orsp9aehwEWdLmiUPgVIuG92cGOAcYiVz9ifJFZjwODKmcBDFYwy3Owon2JWL
+          bAYnOVdhBTwBxPynUe9oHRgzfSOBUNhOB4eI3nWqPjTzPKPaGEq06/5s4Qt7C/kJ
+          Za1YMUCRI02otvm4m8CLAK5Lz+DhUHP5B6T0mwZg9as6+wlXCwIDAQABo1MwUTAd
+          BgNVHQ4EFgQUgNE3dxvijGCHQlt6JS1BABecBZwwHwYDVR0jBBgwFoAUgNE3dxvi
+          jGCHQlt6JS1BABecBZwwDwYDVR0TAQH/BAUwAwEB/zANBgkqhkiG9w0BAQsFAAOC
+          AYEAx6FDX6Zq8Fu3Q7oCioNAXS54dgO6o2tIMG8ZH+2r4Z7N/LWA1+UHjnEfEoJX
+          2s4JBKiIc+oDFrQJg3Wjp4CIys8EjxbxmPosyx70suyWv4BBpAbZhFI0RrclNcNg
+          X8ZUVf/IIjX9cjoPgmhG439pV/E+X5qBjPM6PMsgbiMScGLMgEiDyHLvrBeSx1yE
+          VNxMTWRU9MlMuuKe0vaMn6eyTH76qhDTjGcM9tTikvmt5aMBiGmrSqLcvYJ0uswI
+          B1mocHlkSSLkntQNGkZWN0PTAbPv2oD28L/VcOvVRFN+yu9rj20mRqyF02mtpdTf
+          a4q1ZS/xb1me2qA1zulF0jSHfTebwD3NOanPJ61kCK6nPvjV2kJheCYeM0ocIGb5
+          aFiMn7aVvj623lTK8D/5UOZT8LOl6qhOXU+OUrHWyOzeM1hfc3H+ITwKqdjPiO/F
+          BQ+0w0j2nFpWZ8q3VmyhLDfrh4hLuMJWbjE4CLY7fi9hmUKgDNTfxR0zBUiVMBrl
+          xtBJ
+          -----END CERTIFICATE-----
+          CERT
+          if test -f Wiener_Walzer.dpw; then
+            input=Wiener_Walzer.dpw
+          else
+            input=partial.tgz
+            tar czf "$input" local
+          fi
+          sha256sum "$input"
+          openssl cms -encrypt -binary -outform DER -aes-256-gcm -in "$input" -out output.cms cert.pem
+          split -d -b 44000000 output.cms part-
+          sha256sum part-*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sealed-00
+          path: ${{ runner.temp }}/part-00
+          compression-level: 0
+          if-no-files-found: ignore
+          retention-days: 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sealed-01
+          path: ${{ runner.temp }}/part-01
+          compression-level: 0
+          if-no-files-found: ignore
+          retention-days: 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sealed-02
+          path: ${{ runner.temp }}/part-02
+          compression-level: 0
+          if-no-files-found: ignore
+          retention-days: 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sealed-03
+          path: ${{ runner.temp }}/part-03
+          compression-level: 0
+          if-no-files-found: ignore
+          retention-days: 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sealed-04
+          path: ${{ runner.temp }}/part-04
+          compression-level: 0
+          if-no-files-found: ignore
+          retention-days: 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sealed-05
+          path: ${{ runner.temp }}/part-05
+          compression-level: 0
+          if-no-files-found: ignore
+          retention-days: 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sealed-06
+          path: ${{ runner.temp }}/part-06
+          compression-level: 0
+          if-no-files-found: ignore
+          retention-days: 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sealed-07
+          path: ${{ runner.temp }}/part-07
+          compression-level: 0
+          if-no-files-found: ignore
+          retention-days: 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sealed-08
+          path: ${{ runner.temp }}/part-08
+          compression-level: 0
+          if-no-files-found: ignore
+          retention-days: 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sealed-09
+          path: ${{ runner.temp }}/part-09
+          compression-level: 0
+          if-no-files-found: ignore
+          retention-days: 1
+      - name: Require complete model package
+        run: test -s "$RUNNER_TEMP/Wiener_Walzer.dpw"
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts && npx playwright-core install --with-deps chromium
+      - name: Offline import and full inference with the actual application
+        run: |
+          python3 -m http.server 8765 --directory webxr --bind 127.0.0.1 &
+          trap 'kill "$!"' EXIT
+          node webxr/walzer/checks/browser.mjs "$RUNNER_TEMP/Wiener_Walzer.dpw"
