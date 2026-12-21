@@ -2,10 +2,13 @@
 
 ## Im Training
 
+**Aus VR zurück zur App**  
+Drücke links **X** oder rechts **A**. Du kannst auch einen Trigger etwas länger als eine Sekunde halten, bis der Balken voll ist. Ein kurzer Druck pausiert die Wiedergabe oder setzt sie fort. Du kommst wieder ins Browserfenster mit deiner Wiedergabe. Die Tasten funktionieren auch vor dem Countdown, wenn ein Controller fehlt. Eine laufende Aufnahme endet dabei und wird ab einer halben Sekunde gültiger Messdaten verarbeitet.
+
 1. Öffne am Tablet mit Tailscale die private Adresse `https://<server>:8443/koppeln/`. Wähle **An Meta Quest senden** und wähle deine Brille. Der Link enthält nur die öffentliche Adresse der Web-App.
 2. In einem normalen Fenster des Quest-Browsers siehst du einen achtstelligen Code. Gib nur den Code deiner eigenen Brille auf dem Tablet ein und wähle **Quest freigeben**. Das Fenster der Brille muss geöffnet bleiben. Der Code gilt fünf Minuten.
 3. Das private Modell lädt einmal. Nach der Prüfung berechnet die Brille das Beispielpaar. Lege ein Lesezeichen für diese Seite an. Warte vor dem Trennen der Verbindung auf **Offline verfügbar** und die erste Wiedergabe.
-4. Zum Üben wähle **Aufnehmen**, nimm die Tanzhaltung ein und starte per Trigger. Nach dem Countdown erfasst die App Kopf und beide Controller. Der nächste Trigger beendet die Aufnahme. Die Brille berechnet anschließend die Bewegung des Paars. Beginne mit einer kurzen Aufnahme im Stand mit aktiver Spielgrenze. In VR ist der Raum ausgeblendet.
+4. Zum Ansehen reicht ein Controller. Zum Üben brauchst du beide. Wähle **Aufnehmen**, nimm die Tanzhaltung ein und drücke kurz den Trigger. Nach dem Countdown erfasst die App Kopf und beide Controller. Der nächste Trigger beendet die Aufnahme. Die Brille berechnet anschließend die Bewegung des Paars. Beginne mit einer kurzen Aufnahme im Stand mit aktiver Spielgrenze. In VR ist der Raum ausgeblendet.
 
 Beim nächsten Start reicht das Lesezeichen. Wenn der Browser die Daten entfernt, der Transfer abbricht oder du das Modell wechseln möchtest, wähle **Dateien → Vom Server laden** und kopple erneut. Jede Freigabe erlaubt einen einzigen Transfer. In einem anderen Browserprofil oder unter einer anderen Adresse sind die lokalen Daten getrennt. Exportiere ältere Aufnahmen vor dem Wechsel.
 

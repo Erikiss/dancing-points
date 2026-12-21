@@ -3,6 +3,87 @@ const MAX_GAP = 100;      // ms of real time between consecutive valid samples
 const MAX_DURATION = 30000;
 const COUNTDOWN = 3000;
 const MIN_VALID = 300;
+const HOLD_MS = 1200;
+
+// Keep navigation independent of tracking, even when only one hand is present.
+// Quest Touch reports X (left) and A (right) at xr-standard button 4.
+export class VRReturn {
+  constructor(session, leave) {
+    this.session = session;
+    this.leave = leave;
+    this.pressed = new Set();
+    this.held = new Map();
+    this.done = false;
+    this.progress = 0;
+    this.hand = false;
+    const reset = () => {
+      this.held.clear();
+      this.pressed.clear();
+      this.progress = 0;
+    };
+    session.addEventListener('selectstart', ({inputSource}) => {
+      if (!this.done && this.visible() && !this.held.has(inputSource))
+        this.held.set(inputSource, performance.now());
+    });
+    session.addEventListener('selectend', ({inputSource}) => this.held.delete(inputSource));
+    session.addEventListener('inputsourceschange', ({removed}) => {
+      for (const source of removed) {
+        this.held.delete(source);
+        this.pressed.delete(source);
+      }
+    });
+    session.addEventListener('visibilitychange', reset);
+    session.addEventListener('end', () => { this.done = true; reset(); }, {once:true});
+  }
+
+  visible() {
+    return !this.session.visibilityState || this.session.visibilityState === 'visible';
+  }
+
+  update(now = performance.now()) {
+    if (this.done || !this.visible()) return this.done;
+    this.progress = 0;
+    this.hand = false;
+    let exit = false;
+    for (const input of this.session.inputSources) {
+      if (input.hand) this.hand = true;
+      const pad = input.gamepad;
+      const down = !input.hand && (!pad?.mapping || pad.mapping === 'xr-standard') && pad?.buttons?.[4]?.pressed;
+      if (down && !this.pressed.has(input)) exit = true;
+      if (down) this.pressed.add(input);
+      else this.pressed.delete(input);
+      if (this.held.has(input))
+        this.progress = Math.max(this.progress, (now - this.held.get(input)) / HOLD_MS);
+    }
+    if (exit || this.progress >= 1) {
+      this.done = true;
+      this.held.clear();
+      Promise.resolve(this.leave()).catch(() => { this.done = false; });
+    }
+    return this.done;
+  }
+
+  get key() {
+    return Math.floor(this.progress * 30) + (this.hand ? 100 : 0);
+  }
+
+  draw(ctx, top = 0) {
+    ctx.fillStyle = 'rgba(12,17,29,.92)';
+    ctx.beginPath();
+    ctx.roundRect(8, top+5, 1008, 102, 48);
+    ctx.fill();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '500 42px sans-serif';
+    ctx.fillStyle = '#eef5ff';
+    ctx.fillText(this.hand ? 'Zur App   ·   Fingerspitzen zusammenhalten' :
+      'Zur App   ·   X / A drücken oder Trigger halten',512,top+55,935);
+    if (this.progress > 0) {
+      ctx.fillStyle = '#7ce0ed';
+      ctx.fillRect(82,top+96,860*Math.min(this.progress,1),8);
+    }
+  }
+}
 export const reasons = {
   manual: 'Aufnahme beendet.',
   limit: '30 Sekunden erreicht.',
@@ -130,7 +211,7 @@ function makeRenderer(gl, layer) {
     varying float shade;
     void main() {
       uv = vec2(0.5+vertex.x*0.5, 0.5-vertex.y*0.5);
-      vec4 world = hud ? head * vec4(vertex.x*0.86, vertex.y*0.10 + 0.47, -2., 1.) : vec4(vertex,1.);
+      vec4 world = hud ? head * vec4(vertex.x*0.86, vertex.y*0.20 + 0.57, -2., 1.) : vec4(vertex,1.);
       gl_Position = projection * view * world;
       shade = 1.0 - smoothstep(1.,8.,length(world.xz-head[3].xz));
     }`);
@@ -164,12 +245,13 @@ function makeRenderer(gl, layer) {
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   const label = document.createElement('canvas');
   label.width = 1024;
-  label.height = 120;
+  label.height = 240;
   const ctx = label.getContext('2d');
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   let previous;
-  return (pose, text, recording) => {
+  let exitKey;
+  return (pose, text, recording, navigation) => {
     gl.bindFramebuffer(gl.FRAMEBUFFER, layer.framebuffer);
     gl.disable(gl.SCISSOR_TEST);
     gl.depthMask(true);
@@ -188,12 +270,14 @@ function makeRenderer(gl, layer) {
     gl.enableVertexAttribArray(position);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D,texture);
-    if (previous !== text) {
+    if (previous !== text || exitKey !== navigation.key) {
       previous = text;
+      exitKey = navigation.key;
       ctx.clearRect(0,0,label.width,label.height);
+      navigation.draw(ctx);
       ctx.font = text.length > 1 ? '500 46px sans-serif' : '600 90px sans-serif';
       ctx.fillStyle = recording ? '#ffb9ab' : '#f0f3f8';
-      ctx.fillText(text,512,60,990);
+      ctx.fillText(text,512,180,990);
       gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,label);
     }
     gl.uniformMatrix4fv(head,false,pose.transform.matrix);
@@ -221,7 +305,7 @@ export async function record() {
   const session = await navigator.xr.requestSession('immersive-vr', { requiredFeatures: ['local-floor'] });
   const take = new Take();
   const closed = new Promise(resolve => session.addEventListener('end', resolve, { once: true }));
-  let gl, closing = false;
+  let gl, closing = false, returning = false;
   function stop(reason) {
     if (closing) return;
     closing = true;
@@ -238,6 +322,15 @@ export async function record() {
     session.updateRenderState({ baseLayer: layer });
     const space = await session.requestReferenceSpace('local-floor');
     const render = makeRenderer(gl, layer);
+    const navigation = new VRReturn(session, () => {
+      if (take.state === 'recording') return stop('manual');
+      returning = closing = true;
+      return session.end().catch(error => {
+        returning = closing = false;
+        session.requestAnimationFrame(onFrame);
+        throw error;
+      });
+    });
     space.addEventListener('reset', () => stop('reset'));
     session.addEventListener('visibilitychange', () => {
       if (session.visibilityState !== 'visible') stop('hidden');
@@ -250,10 +343,11 @@ export async function record() {
     const onFrame = (ms, frame) => {
       if (closing) return;
       try {
+        if (navigation.update()) return;
         const viewer = frame.getViewerPose(space);
         take.update(ms, sampleFrame(viewer, frame, space, session.inputSources));
         if (take.state === 'ended') return stop(take.endReason);
-        if (viewer) render(viewer, take.message(), take.state === 'recording');
+        if (viewer) render(viewer, take.message(), take.state === 'recording', navigation);
         session.requestAnimationFrame(onFrame);
       } catch (error) {
         console.error(error);
@@ -262,7 +356,7 @@ export async function record() {
     };
     session.requestAnimationFrame(onFrame);
     await closed;
-    take.finish('ended');
+    take.finish(returning ? 'return' : 'ended');
     return take;
   } finally {
     if (take.state !== 'ended') stop('error');

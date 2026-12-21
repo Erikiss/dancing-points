@@ -23,6 +23,7 @@ function ui() {
   $('redo').hidden=!pack || !take;
   $('save').hidden=!clip;
   $('example').hidden=!pack?.exampleTake;
+  $('comparePaper').hidden=!clip || lastKind!=='example';
   $('new').hidden=!supported;
   $('captureOnly').hidden=!supported;
   $('captureOnly').disabled=busy;
@@ -31,7 +32,7 @@ function ui() {
   $('new').disabled=!supported;
   $('enter').hidden=!supported || !clip;
   $('helpVR').textContent=supported ?
-    'In VR pausiert der Trigger, die Grifftaste wechselt das Tempo und der Stick dreht das Paar.' :
+    'Zurück zur App mit X links, A rechts oder durch Halten des Triggers. Kurz drücken pausiert, die Grifftaste wechselt das Tempo und der Stick dreht das Paar.' :
     'Ziehe das Bild zum Drehen. Für VR und eigene Aufnahmen öffne diese Seite im Quest Browser.';
   $('pick').disabled=$('manage').disabled=busy;
   $('sync').hidden=!managed;
@@ -43,7 +44,7 @@ function ui() {
   $('fileStatus').textContent=[pack?'Paket geladen':'Kein Modellpaket',take?'Aufnahme vorhanden':'Keine Aufnahme',
     clip?'Wiedergabe vorhanden':'Keine Wiedergabe'].join(' · ');
   $('title').textContent=clip?(lastKind==='example'?'Beispielpaar':lastKind==='own'?'Deine Aufnahme':'3D-Wiedergabe'):'Bereit zur Aufnahme';
-  $('source').textContent=lastKind==='example'?'Wiener Walzer  /  VWaltz 04':'Wiener Walzer';
+  $('source').textContent=lastKind==='example'?'Wiener Walzer  /  VWaltz 04  ·  Datensatz der Autoren':'Wiener Walzer';
 }
 function start(label, cancelable=false) {
   busy=true;
@@ -229,6 +230,7 @@ async function capture() {
   try {
     const session=await record();
     const raw=session.export();
+    if(!raw && session.endReason==='return') return finish('Zurück in der App. Keine neue Aufnahme gespeichert.');
     if(!raw) throw new Error('Aufnahme zu kurz. Beide Controller sichtbar halten und nach dem Countdown mindestens eine Sekunde aufzeichnen.');
     resample(raw,pack?.seed.leader);
     take=raw;

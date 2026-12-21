@@ -1,5 +1,6 @@
 import * as THREE from '../vendor/three.module.js';
 import { analyseClip, sampleClip, orbitDistance, clamp } from './viewer-math.js';
+import { VRReturn } from './capture.js';
 
 const rad = Math.PI / 180;
 const up = new THREE.Vector3(0,1,0);
@@ -252,11 +253,34 @@ export class Viewer {
       session=await navigator.xr.requestSession('immersive-vr',{requiredFeatures:['local-floor']});
       if (this.disposed) { await session.end(); return; }
       this.session=session; this.anchor=null;
-      session.addEventListener('selectstart',()=>this.play(!this.playing));
+      this.navigation=new VRReturn(session,()=>session.end());
+      if (!this.returnHint) {
+        const label=document.createElement('canvas');
+        label.width=1024;
+        label.height=112;
+        const map=new THREE.CanvasTexture(label);
+        map.colorSpace=THREE.SRGBColorSpace;
+        map.generateMipmaps=false;
+        map.minFilter=THREE.LinearFilter;
+        this.returnHint=new THREE.Mesh(new THREE.PlaneGeometry(1.72,.188),
+          new THREE.MeshBasicMaterial({map,transparent:true,depthTest:false,depthWrite:false,toneMapped:false}));
+        this.returnHint.renderOrder=10;
+        this.returnHint.frustumCulled=false;
+        this.scene.add(this.returnHint);
+      }
+      this.returnHint.visible=false;
+      this.hintKey=-1;
+      // Only a completed tap toggles playback. A long hold returns without
+      // advancing a paused clip or changing the user's playback settings.
+      session.addEventListener('select',()=>{
+        if (this.session===session && !this.navigation.done) this.play(!this.playing);
+      });
       session.addEventListener('squeezestart',()=>this.rate(this.speed<1 ? 1 : .5));
       session.addEventListener('visibilitychange',()=>{ this.previous=null; });
       session.addEventListener('end',()=>{
         this.session=null; this.previous=null; this.anchor=null;
+        this.navigation=null;
+        this.returnHint.visible=false;
         if (this.disposed) return;
         this.stage.position.set(0,0,0);
         this.stage.rotation.y=0;
@@ -275,10 +299,23 @@ export class Viewer {
   }
 
   placeInRoom(frame,dt) {
+    if (this.navigation.update()) return false;
+    const space=this.renderer.xr.getReferenceSpace();
+    const pose=frame.getViewerPose(space);
+    if (!pose) return false;
+    const hint=this.returnHint;
+    if (this.hintKey!==this.navigation.key) {
+      const map=hint.material.map;
+      const ctx=map.image.getContext('2d');
+      ctx.clearRect(0,0,1024,112);
+      this.navigation.draw(ctx);
+      map.needsUpdate=true;
+      this.hintKey=this.navigation.key;
+    }
+    hint.quaternion.copy(pose.transform.orientation);
+    hint.position.set(0,.68,-2).applyQuaternion(hint.quaternion).add(pose.transform.position);
+    hint.visible=true;
     if (!this.anchor) {
-      const space=this.renderer.xr.getReferenceSpace();
-      const pose=frame.getViewerPose(space);
-      if (!pose) return false;
       const p=pose.transform.position;
       const d=new THREE.Vector3(0,0,-1).applyQuaternion(pose.transform.orientation);
       const heading=Math.atan2(-d.x,-d.z);
@@ -345,6 +382,7 @@ export class Viewer {
         o.geometry?.dispose(); o.material?.dispose();
       });
       this.shadow.dispose();
+      this.returnHint?.material.map.dispose();
       this.renderer.dispose();
     };
     if (this.session) this.session.end().catch(()=>{}).finally(release);
