@@ -1,0 +1,118 @@
+name: Validate DD100 source and privately extract Waltz joints
+on:
+  push:
+    branches: [codex/dd100-waltz-private-input-20261221]
+    paths: [.github/workflows/dd100-private-test.yml]
+permissions: {}
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - run: python3 -m pip install -q gdown
+      - name: Verify the official Duolando data and select only Waltz
+        run: |
+          cd "$RUNNER_TEMP"
+          python3 -u - <<'PY'
+          import hashlib, gdown, os, re, zipfile, pathlib
+          for fileid, size, expected, group in [
+              ("1MpoytmnSGbiVLSOL0QKvGz4dmW_8TrH6",5122761922,"4b106abe33b5bcf254fea7769d83a5b43d0d0efb390abc4be67d523618668ead","pos3d"),
+              ("1sWc1MeRhRa9LoxarsJVFvt5vxsRk-F_M",789670870,"eabc8723ba908b83401d8988d7e6bd9ba5601c56f082fa91ab5cc23927399bed","smplx")]:
+              print("Downloading", group)
+              try:
+                  got=gdown.download(id=fileid,output="data.zip",quiet=True)
+              except Exception as e:
+                  print(group,type(e).__name__,str(e)[:330])
+                  continue
+              if not got or os.path.getsize(got)!=size: continue
+              with open(got,'rb') as f:
+                  assert hashlib.file_digest(f,'sha256').hexdigest()==expected
+              with zipfile.ZipFile(got) as z:
+                  files=[n for n in z.namelist() if '/'+group+'/' in '/'+n.lower() and n.endswith('.npy') and not n.split('/')[-1].startswith('.')]
+                  print("verified",group,len(files),"styles",sorted(set(n.split('/')[-1].split('_')[0] for n in files))[:35])
+                  chosen=[n for n in files if 'walt' in n.lower().split('/')[-1]]
+                  if not chosen:continue
+                  with zipfile.ZipFile('waltz.zip','w',zipfile.ZIP_DEFLATED) as out:
+                      for n in chosen:
+                          assert z.getinfo(n).file_size<100000000
+                          out.writestr(n,z.read(n))
+                  print("Waltz arrays",len(chosen),"bytes",os.path.getsize('waltz.zip'))
+                  break
+          else:
+              raise SystemExit("No verified Waltz sequences available")
+          PY
+      - name: Protect private output before upload
+        run: |
+          cd "$RUNNER_TEMP"
+          cat > cert.pem <<'CERT'
+          -----BEGIN CERTIFICATE-----
+          MIIEMTCCApmgAwIBAgIUcIlJcTgM4a4Qj9WAI0l5UYFYstowDQYJKoZIhvcNAQEL
+          BQAwKDEmMCQGA1UEAwwdREQxMDAgdGVtcG9yYXJ5IHByaXZhdGUgYnVpbGQwHhcN
+          MjYxMjIxMTIzMDM3WhcNMjYxMjI0MTIzMDM3WjAoMSYwJAYDVQQDDB1ERDEwMCB0
+          ZW1wb3JhcnkgcHJpdmF0ZSBidWlsZDCCAaIwDQYJKoZIhvcNAQEBBQADggGPADCC
+          AYoCggGBAKXYUUAMlIzjqMdQo/GQkGLjxN6XMgM8XhqfRypGRMPAwf9nXmBjVA4J
+          /i59o0cnScEUzXQpNPT2KcaIZzCzPbl8cH5feUL3z6zCbupe5kMkJ5xm7rO5qfn4
+          nvD3nE8dZBbFmKp3Y4/ssPzds59FDPzBRd7PdM9v8OVwW1R8XF05aUndoxYCkroq
+          TdBEs7mM73U+cWsFY/Zw+J64x2SQrXWziITEUxYat32S6v8yZe3RrhL0BOOaWQkm
+          50JpHhUg1PYs7aOqlnYzaaWO6SvgpOR2uv5pbNuHhCvYlj3iCTbyuF9/Cd+sS9n7
+          ighT5cV+Yk0FRxYQrjPJPQ7eZr5hVYSxMaHiov2a/BTblWmtLlWV1SdsPyBue9tE
+          yNHUYiXB4WcxeN4uBUW8WQchYG3mOHC3RTwhuWgk8D3P5YKcYJk0Vwb7aaZTMb45
+          iMngDUI3uZbYkrH13x0T08UEXiuCO01/vsyVDgS6VrARUsljbvJZtzD3ed/lSmjl
+          wU31yX9f2QIDAQABo1MwUTAdBgNVHQ4EFgQUTXYj5dy2mcFKCgXe57y1kTWcPrsw
+          HwYDVR0jBBgwFoAUTXYj5dy2mcFKCgXe57y1kTWcPrswDwYDVR0TAQH/BAUwAwEB
+          /zANBgkqhkiG9w0BAQsFAAOCAYEAguzOtWaj5q9l5pzfPuaoBdXjX5PU1fTaHAEG
+          3kv3JYoOUPCvpchDc4tyHwdoCNb4l0Za1epACUamLcO2MMH8+o1MF7tmbMWS80gM
+          +jGqekFtqwehVKnBYIJ3ustE/GKcicMMozl0RsYuaWQ3XOUQB7cgMqw3AThngPWH
+          xhab51JPh6awWjkvLs3LzsuUexyPjg0GZ4Pb8+M2aMpo8yW2sWrmMy4T4wh2NTuE
+          mTOLwRct/QJKfqmjnSAqrC13YaPYLT14bBQ5ff5COvcOU/wa5vS5ylcw0A8PEX//
+          JN37zWcS/b8BP9pefbGiEM+IyBwmk2bGBpyAeTL6bNw7Z+V4qFBofst5WWnfkoYQ
+          aZRBZKuFard/vl+YPRvARnsaiuDvNfvOM825IGnr+xBuocDpv6EVZ2QLrRS85nnY
+          vdjvNct8lIA27i3HFJghEnwmyYMmsAuH4r739pSMSintJvMs3a1VZaAZgwmS8Cel
+          WNtwJdfPdJubcYzX7xPtdVdqmNWc
+          -----END CERTIFICATE-----
+          CERT
+          openssl cms -encrypt -binary -outform DER -aes-256-gcm -in waltz.zip -out waltz.cms cert.pem
+          sha256sum waltz.cms
+          split -d -b 40000000 waltz.cms private-
+      - uses: actions/upload-artifact@v4
+        with:
+          name: private-00
+          path: ${{ runner.temp }}/private-00
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: private-01
+          path: ${{ runner.temp }}/private-01
+          if-no-files-found: ignore
+          retention-days: 1
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: private-02
+          path: ${{ runner.temp }}/private-02
+          if-no-files-found: ignore
+          retention-days: 1
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: private-03
+          path: ${{ runner.temp }}/private-03
+          if-no-files-found: ignore
+          retention-days: 1
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: private-04
+          path: ${{ runner.temp }}/private-04
+          if-no-files-found: ignore
+          retention-days: 1
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: private-05
+          path: ${{ runner.temp }}/private-05
+          if-no-files-found: ignore
+          retention-days: 1
+          compression-level: 0
